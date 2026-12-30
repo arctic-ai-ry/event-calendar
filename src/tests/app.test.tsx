@@ -4,7 +4,8 @@ import { App } from '../App';
 
 describe('App (Event Calendar)', () => {
   beforeEach(() => {
-    window.location.hash = '';
+    window.history.replaceState(null, '', '/?lang=en');
+    document.documentElement.lang = 'en';
   });
 
   it('defaults to a clean public calendar view without review or internal status info', () => {
@@ -131,5 +132,56 @@ describe('App (Event Calendar)', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Calendar$/i }));
     const publicList = screen.getByTestId('public-events');
     expect(within(publicList).getByText(/Open Data Lightning Talks/i)).toBeInTheDocument();
+  });
+
+  it('defaults to Finnish when no ?lang= parameter or html lang is set', () => {
+    window.history.replaceState(null, '', '/');
+    document.documentElement.lang = '';
+    render(<App />);
+
+    expect(screen.getByRole('heading', { name: /Tapahtumakalenteri/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Kalenteri$/i })).toBeInTheDocument();
+    expect(screen.queryByText(/taso: sandbox/i)).not.toBeInTheDocument();
+  });
+
+  it('renders square date badges, arrow CTAs, and screen-reader new-tab text on event cards', () => {
+    window.history.replaceState(null, '', '/?lang=fi');
+    render(<App />);
+
+    const publicList = screen.getByTestId('public-events');
+    expect(within(publicList).getAllByText(/Tapahtuman tiedot/i).length).toBeGreaterThan(0);
+    expect(within(publicList).getAllByText(/avautuu uuteen välilehteen/i).length).toBeGreaterThan(
+      0,
+    );
+    expect(within(publicList).getByText('28')).toBeInTheDocument();
+  });
+
+  it('renders Finnish UI when ?lang=fi query parameter is provided', () => {
+    window.history.replaceState(null, '', '/?lang=fi');
+    render(<App />);
+
+    expect(screen.getByRole('heading', { name: /Tapahtumakalenteri/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Kalenteri$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Ilmoita tapahtuma/i })).toBeInTheDocument();
+    expect(screen.getByLabelText(/Hae tapahtumia/i)).toBeInTheDocument();
+    expect(screen.queryByText(/taso: sandbox/i)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Ilmoita tapahtuma/i }));
+    expect(screen.getByRole('heading', { name: /Ilmoita tapahtuma/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Lähetä tarkistettavaksi/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Lähetä tarkistettavaksi/i }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/Tapahtuman nimi on pakollinen/i);
+  });
+
+  it('switches language between EN and FI while keeping the active view', () => {
+    window.history.replaceState(null, '', '/#review');
+    render(<App />);
+
+    expect(screen.getByRole('heading', { name: /Moderation Queue/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^FI$/i }));
+
+    expect(screen.getByRole('heading', { name: /Tarkistusjono/i })).toBeInTheDocument();
+    expect(window.location.search).toBe('?lang=fi');
+    expect(window.location.hash).toBe('#review');
   });
 });
