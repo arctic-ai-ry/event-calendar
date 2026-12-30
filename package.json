@@ -23,25 +23,25 @@
     "@arctic-ai-ry/ui": "^0.1.0",
     "@fontsource-variable/archivo": "^6.0.1",
     "@fontsource-variable/familjen-grotesk": "^6.0.1",
-    "openai": "^4.85.1",
+    "openai": "^7.82.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
-    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.2.0",
-    "@types/node": "^22.13.0",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",
-    "@vitejs/plugin-react": "^4.3.4",
+    "@vitejs/plugin-react": "^6.4.0",
     "@vitest/coverage-v8": "^5.1.2",
     "jsdom": "^31.3.0",
     "oxfmt": "^0.84.0",
     "oxlint": "^1.99.0",
     "tailwindcss": "^4.3.5",
-    "typescript": "^5.7.3",
-    "vite": "^6.2.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
     "vitest": "^5.1.2"
   }
 }
