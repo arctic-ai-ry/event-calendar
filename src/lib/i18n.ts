@@ -36,6 +36,7 @@ export interface Translations {
   noMatchingEvents: string;
   externalBadge: string;
   eventDetails: string;
+  opensInNewTab: string;
   downloadIcs: string;
   submitTitle: string;
   submitSubtitle: string;
@@ -102,6 +103,7 @@ const EN: Translations = {
   noMatchingEvents: 'No events match the current filters.',
   externalBadge: 'external',
   eventDetails: 'Event details',
+  opensInNewTab: 'opens in a new tab',
   downloadIcs: 'Download .ics',
   submitTitle: 'Submit an Event',
   submitSubtitle: 'External and internal organizers can propose an AI event for review.',
@@ -170,6 +172,7 @@ const FI: Translations = {
   noMatchingEvents: 'Nykyisillä suodattimilla ei löytynyt tapahtumia.',
   externalBadge: 'ulkoinen',
   eventDetails: 'Tapahtuman tiedot',
+  opensInNewTab: 'avautuu uuteen välilehteen',
   downloadIcs: 'Lataa .ics',
   submitTitle: 'Ilmoita tapahtuma',
   submitSubtitle: 'Ulkopuoliset ja yhdistyksen järjestäjät voivat ehdottaa tekoälytapahtumaa.',
@@ -210,13 +213,88 @@ function normalizeLocale(value: string | null | undefined): Locale | null {
   return null;
 }
 
+const DEFAULT_TIMEZONE = 'Europe/Helsinki';
+
 /**
- * Resolves the active locale from the `?lang=` query parameter (e.g. `?lang=fi`),
- * falling back to `htmlLang` and finally `'en'`.
+ * Resolves the active locale from the `?lang=` query parameter (e.g. `?lang=en`),
+ * falling back to `htmlLang` and finally `'fi'` to match arcai.fi.
  */
 export function resolveLocale(search = '', htmlLang = ''): Locale {
   const params = new URLSearchParams(search);
-  return normalizeLocale(params.get('lang')) ?? normalizeLocale(htmlLang) ?? 'en';
+  return normalizeLocale(params.get('lang')) ?? normalizeLocale(htmlLang) ?? 'fi';
+}
+
+/**
+ * Formats an event's start date into square date-badge parts (`day` and `monthYear`)
+ * in `Europe/Helsinki` timezone.
+ */
+export function formatEventDateParts(
+  iso: string,
+  locale: Locale,
+): { day: string; monthYear: string } {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return { day: '—', monthYear: '' };
+  }
+
+  const day = new Intl.DateTimeFormat(locale === 'fi' ? 'fi-FI' : 'en-US', {
+    day: 'numeric',
+    timeZone: DEFAULT_TIMEZONE,
+  }).format(date);
+
+  const month = new Intl.DateTimeFormat(locale === 'fi' ? 'fi-FI' : 'en-US', {
+    month: 'short',
+    timeZone: DEFAULT_TIMEZONE,
+  })
+    .format(date)
+    .replace(/\.$/, '');
+
+  const year = new Intl.DateTimeFormat(locale === 'fi' ? 'fi-FI' : 'en-US', {
+    year: 'numeric',
+    timeZone: DEFAULT_TIMEZONE,
+  }).format(date);
+
+  return { day, monthYear: `${locale === 'fi' ? month.toLowerCase() : month} ${year}` };
+}
+
+function formatHelsinkiTime(date: Date, locale: Locale): string {
+  const formatted = new Intl.DateTimeFormat(locale === 'fi' ? 'fi-FI' : 'en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: DEFAULT_TIMEZONE,
+  }).format(date);
+
+  return locale === 'fi' ? formatted.replace(':', '.') : formatted;
+}
+
+/**
+ * Formats an event date and optional end time in `Europe/Helsinki` timezone
+ * following `arcai.fi` conventions (e.g. `to 28. tammikuuta 2027, klo 19.00–21.30`).
+ */
+export function formatEventDateRange(
+  startsAt: string,
+  endsAt: string | undefined,
+  locale: Locale,
+): string {
+  const start = new Date(startsAt);
+  if (Number.isNaN(start.getTime())) return startsAt;
+
+  const end = endsAt ? new Date(endsAt) : null;
+  const hasValidEnd = end !== null && !Number.isNaN(end.getTime());
+
+  const dateText = new Intl.DateTimeFormat(locale === 'fi' ? 'fi-FI' : 'en-US', {
+    weekday: 'short',
+    day: 'numeric',
+    month: locale === 'fi' ? 'long' : 'short',
+    year: 'numeric',
+    timeZone: DEFAULT_TIMEZONE,
+  }).format(start);
+
+  const startTime = formatHelsinkiTime(start, locale);
+  const timeText = hasValidEnd ? `${startTime}–${formatHelsinkiTime(end, locale)}` : startTime;
+
+  return locale === 'fi' ? `${dateText}, klo ${timeText}` : `${dateText} · ${timeText}`;
 }
 
 /**

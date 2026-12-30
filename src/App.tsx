@@ -10,19 +10,19 @@ import {
   type LocationFilter,
 } from './lib/events';
 import { fetchPublicEvents, submitEventRequest, updateEventStatusRequest } from './lib/events-api';
-import { getTranslations, resolveLocale, type Locale } from './lib/i18n';
+import {
+  formatEventDateParts,
+  formatEventDateRange,
+  getTranslations,
+  resolveLocale,
+  type Locale,
+} from './lib/i18n';
 import { downloadIcsFile, generateCalendarIcs, generateEventIcs, getIcsFilename } from './lib/ics';
 
 type AppView = 'calendar' | 'submit' | 'review';
 
 const INPUT_CLASS =
   'w-full rounded-none border border-border bg-surface-muted px-3 py-2 font-sans text-sm text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring';
-
-function formatEventDate(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return date.toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
-}
 
 function parseViewFromHash(hash: string): AppView {
   if (hash === '#submit') return 'submit';
@@ -40,7 +40,7 @@ function parseViewFromHash(hash: string): AppView {
 export function App() {
   const [locale, setLocale] = useState<Locale>(() =>
     typeof window === 'undefined'
-      ? 'en'
+      ? 'fi'
       : resolveLocale(window.location.search, document.documentElement.lang),
   );
   const t = getTranslations(locale);
@@ -203,12 +203,14 @@ export function App() {
   }
 
   return (
-    <main className="mx-auto flex max-w-[960px] flex-col gap-6 px-4 py-8">
+    <main className="mx-auto flex max-w-[1152px] flex-col gap-6 px-4 py-8 sm:px-6">
       <header className="flex flex-col gap-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 className="arcai-title m-0 text-[clamp(1.75rem,3.2vw,2.5rem)]">{t.appTitle}</h1>
-            <p className="mt-1 mb-0 text-sm text-text-muted">{t.appSubtitle}</p>
+            <h1 className="arcai-title m-0 text-[clamp(2.25rem,5.5vw,4.25rem)] font-black leading-[0.95] tracking-[-0.012em] uppercase">
+              {t.appTitle}
+            </h1>
+            <p className="mt-2 mb-0 max-w-[60ch] text-base text-text-muted">{t.appSubtitle}</p>
           </div>
           <div className="flex gap-1" role="group" aria-label={t.langAriaLabel}>
             <Button
@@ -359,56 +361,73 @@ export function App() {
             </label>
           </div>
 
-          <div className="flex flex-col gap-3" data-testid="public-events">
+          <div className="grid gap-4 md:grid-cols-2" data-testid="public-events">
             {publicEvents.length === 0 ? (
-              <p className="m-0 border border-border bg-surface-muted p-4 text-sm text-text-muted">
+              <p className="m-0 border border-border bg-surface-muted p-4 text-sm text-text-muted md:col-span-2">
                 {t.noMatchingEvents}
               </p>
             ) : (
-              publicEvents.map((item) => (
-                <article
-                  key={item.id}
-                  className="flex flex-col gap-2 border border-border bg-surface-muted p-4"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <h3 className="m-0 text-base font-semibold">{item.title}</h3>
-                      <p className="mt-1 mb-0 text-xs text-text-muted">
-                        {formatEventDate(item.startsAt)} · {item.location} · {item.organizer}
-                      </p>
+              publicEvents.map((item) => {
+                const dateParts = formatEventDateParts(item.startsAt, locale);
+                return (
+                  <article
+                    key={item.id}
+                    className="flex flex-col gap-3 border border-border bg-surface p-6"
+                  >
+                    <div className="flex items-start gap-4">
+                      <div
+                        className="flex w-[68px] shrink-0 flex-col items-center justify-center border-2 border-text bg-surface px-1 py-2 text-center leading-none"
+                        aria-hidden="true"
+                      >
+                        <span className="text-[1.75rem] font-bold">{dateParts.day}</span>
+                        <span className="mt-1 text-[0.75rem] font-medium text-text-muted">
+                          {dateParts.monthYear}
+                        </span>
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <h3 className="m-0 text-[1.375rem] font-semibold leading-tight tracking-[-0.01em]">
+                          {item.title}
+                        </h3>
+                        <p className="mt-1 mb-0 text-sm text-text-muted">
+                          {formatEventDateRange(item.startsAt, item.endsAt, locale)} ·{' '}
+                          {item.location} · {item.organizer}
+                        </p>
+                      </div>
                     </div>
-                    <div className="flex flex-wrap gap-1">
-                      {item.isExternal && <Badge tone="info">{t.externalBadge}</Badge>}
-                      {item.tags.map((tag) => (
-                        <Badge key={tag} tone="neutral">
-                          {tag}
-                        </Badge>
-                      ))}
+                    <p className="m-0 text-sm leading-relaxed">{item.summary}</p>
+                    {(item.isExternal || item.tags.length > 0) && (
+                      <div className="flex flex-wrap gap-1">
+                        {item.isExternal && <Badge tone="info">{t.externalBadge}</Badge>}
+                        {item.tags.map((tag) => (
+                          <Badge key={tag} tone="neutral">
+                            {tag}
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
+                    <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-1">
+                      <a
+                        href={item.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-sm font-semibold no-underline hover:underline"
+                      >
+                        {t.eventDetails} →<span className="sr-only"> ({t.opensInNewTab})</span>
+                      </a>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() =>
+                          downloadIcsFile(generateEventIcs(item), getIcsFilename(item.title))
+                        }
+                      >
+                        {t.downloadIcs}
+                      </Button>
                     </div>
-                  </div>
-                  <p className="m-0 text-sm">{item.summary}</p>
-                  <div className="flex flex-wrap items-center gap-3">
-                    <a
-                      href={item.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-sm font-semibold underline"
-                    >
-                      {t.eventDetails}
-                    </a>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() =>
-                        downloadIcsFile(generateEventIcs(item), getIcsFilename(item.title))
-                      }
-                    >
-                      {t.downloadIcs}
-                    </Button>
-                  </div>
-                </article>
-              ))
+                  </article>
+                );
+              })
             )}
           </div>
         </Card>
@@ -571,7 +590,8 @@ export function App() {
                     <div>
                       <h3 className="m-0 text-base font-semibold">{item.title}</h3>
                       <p className="mt-1 mb-0 text-xs text-text-muted">
-                        {formatEventDate(item.startsAt)} · {item.location} · {item.organizer}
+                        {formatEventDateRange(item.startsAt, item.endsAt, locale)} · {item.location}{' '}
+                        · {item.organizer}
                       </p>
                     </div>
                     <Badge tone="warning">{t.pendingLabel}</Badge>

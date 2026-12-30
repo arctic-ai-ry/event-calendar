@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { getTranslations, resolveLocale } from '../lib/i18n';
+import {
+  formatEventDateParts,
+  formatEventDateRange,
+  getTranslations,
+  resolveLocale,
+} from '../lib/i18n';
 
 describe('i18n', () => {
   it('resolves locale from ?lang= query parameter case-insensitively', () => {
@@ -11,11 +16,11 @@ describe('i18n', () => {
     expect(resolveLocale('?lang=en-US')).toBe('en');
   });
 
-  it('falls back to htmlLang and then en for missing or unsupported values', () => {
-    expect(resolveLocale('', 'fi')).toBe('fi');
-    expect(resolveLocale('?lang=sv', 'fi-FI')).toBe('fi');
-    expect(resolveLocale('?lang=sv', 'en')).toBe('en');
-    expect(resolveLocale('', '')).toBe('en');
+  it('falls back to htmlLang and then fi for missing or unsupported values', () => {
+    expect(resolveLocale('', 'en')).toBe('en');
+    expect(resolveLocale('?lang=sv', 'en-US')).toBe('en');
+    expect(resolveLocale('?lang=sv', 'fi')).toBe('fi');
+    expect(resolveLocale('', '')).toBe('fi');
   });
 
   it('provides complete Finnish and English translation dictionaries', () => {
@@ -25,5 +30,29 @@ describe('i18n', () => {
     expect(Object.keys(fi).sort()).toEqual(Object.keys(en).sort());
     expect(fi.navCalendar).toBe('Kalenteri');
     expect(en.navCalendar).toBe('Calendar');
+  });
+
+  it('formats date badge parts and localized ranges in Europe/Helsinki', () => {
+    const start = '2027-01-28T17:00:00Z';
+    const end = '2027-01-28T19:30:00Z';
+
+    const fiParts = formatEventDateParts(start, 'fi');
+    expect(fiParts.day).toBe('28');
+    expect(fiParts.monthYear).toMatch(/tammi/i);
+    expect(fiParts.monthYear).toContain('2027');
+
+    const enParts = formatEventDateParts(start, 'en');
+    expect(enParts.day).toBe('28');
+    expect(enParts.monthYear).toMatch(/jan/i);
+    expect(enParts.monthYear).toContain('2027');
+
+    const fiRange = formatEventDateRange(start, end, 'fi');
+    expect(fiRange).toContain('19.00');
+    expect(fiRange).toContain('21.30');
+    expect(fiRange).toContain('klo');
+
+    const enRange = formatEventDateRange(start, end, 'en');
+    expect(enRange).toContain('19:00');
+    expect(enRange).toContain('21:30');
   });
 });

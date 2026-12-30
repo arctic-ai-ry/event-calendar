@@ -4,7 +4,7 @@ import { App } from '../App';
 
 describe('App (Event Calendar)', () => {
   beforeEach(() => {
-    window.history.replaceState(null, '', '/');
+    window.history.replaceState(null, '', '/?lang=en');
     document.documentElement.lang = 'en';
   });
 
@@ -132,6 +132,28 @@ describe('App (Event Calendar)', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Calendar$/i }));
     const publicList = screen.getByTestId('public-events');
     expect(within(publicList).getByText(/Open Data Lightning Talks/i)).toBeInTheDocument();
+  });
+
+  it('defaults to Finnish when no ?lang= parameter or html lang is set', () => {
+    window.history.replaceState(null, '', '/');
+    document.documentElement.lang = '';
+    render(<App />);
+
+    expect(screen.getByRole('heading', { name: /Tapahtumakalenteri/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Kalenteri$/i })).toBeInTheDocument();
+    expect(screen.queryByText(/taso: sandbox/i)).not.toBeInTheDocument();
+  });
+
+  it('renders square date badges, arrow CTAs, and screen-reader new-tab text on event cards', () => {
+    window.history.replaceState(null, '', '/?lang=fi');
+    render(<App />);
+
+    const publicList = screen.getByTestId('public-events');
+    expect(within(publicList).getAllByText(/Tapahtuman tiedot/i).length).toBeGreaterThan(0);
+    expect(within(publicList).getAllByText(/avautuu uuteen välilehteen/i).length).toBeGreaterThan(
+      0,
+    );
+    expect(within(publicList).getByText('28')).toBeInTheDocument();
   });
 
   it('renders Finnish UI when ?lang=fi query parameter is provided', () => {
