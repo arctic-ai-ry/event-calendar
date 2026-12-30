@@ -3,6 +3,7 @@ import {
   formatEventDateParts,
   formatEventDateRange,
   getTranslations,
+  resolveEmbedMode,
   resolveLocale,
   translateValidationError,
 } from '../lib/i18n';
@@ -70,5 +71,15 @@ describe('i18n', () => {
     expect(translateValidationError('Event title is required.', 'en')).toBe(
       'Event title is required.',
     );
+  });
+
+  it('handles both & and accidental second ? separators for lang and embed params', () => {
+    expect(resolveEmbedMode('?lang=fi&embed=1')).toBe(true);
+    expect(resolveEmbedMode('?lang=fi?embed=1')).toBe(true);
+    expect(resolveEmbedMode('?embed=1?lang=en')).toBe(true);
+    expect(resolveEmbedMode('?lang=fi')).toBe(false);
+
+    expect(resolveLocale('?lang=fi?embed=1')).toBe('fi');
+    expect(resolveLocale('?embed=1?lang=en')).toBe('en');
   });
 });
