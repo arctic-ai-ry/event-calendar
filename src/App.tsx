@@ -184,14 +184,6 @@ export function App() {
               organizers.
             </p>
           </div>
-          {activeView !== 'calendar' && (
-            <div className="flex flex-wrap gap-2">
-              <Badge tone="info">tier: sandbox</Badge>
-              <Badge tone={apiSource === 'api' ? 'success' : 'neutral'}>source: {apiSource}</Badge>
-              <Badge tone="success">{publicEvents.length} published</Badge>
-              <Badge tone="warning">{pendingEvents.length} pending</Badge>
-            </div>
-          )}
         </div>
         <div className="arcai-gradient-line" aria-hidden="true" />
         <nav className="flex flex-wrap gap-2" aria-label="Calendar views">
@@ -220,6 +212,14 @@ export function App() {
             {activeView === 'calendar' ? 'Review queue' : `Review queue (${pendingEvents.length})`}
           </Button>
         </nav>
+        {activeView !== 'calendar' && (
+          <div className="flex flex-wrap gap-2">
+            <Badge tone="info">tier: sandbox</Badge>
+            <Badge tone={apiSource === 'api' ? 'success' : 'neutral'}>source: {apiSource}</Badge>
+            <Badge tone="success">{publicEvents.length} published</Badge>
+            <Badge tone="warning">{pendingEvents.length} pending</Badge>
+          </div>
+        )}
       </header>
 
       {activeView !== 'calendar' && (
