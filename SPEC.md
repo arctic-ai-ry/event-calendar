@@ -80,10 +80,10 @@ export interface EventStore {
 
 ## 5. UI Sketch & Design Tokens
 
-- **Core views / states:**
-  1. **Public calendar view:** Upcoming approved events list/grid with search & filter controls (e.g., tag, online vs. in-person, date order). Empty, loading, and error states.
-  2. **Submit event form:** Structured form for external and internal organizers with inline validation and confirmation banner stating the submission is pending review.
-  3. **Moderation preview (sandbox):** Simple view/filter to inspect `pending` synthetic submissions and toggle `approved` / `rejected`.
+- **Core views / states (separated via hash navigation):**
+  1. **Public calendar view (`/` default):** Upcoming approved events list/grid with search & filter controls (e.g., tag, online vs. in-person, date order) and `.ics` export. Does not render the submission form or moderation queue.
+  2. **Submit event view (`#submit`):** Structured form for external and internal organizers with inline validation and confirmation banner stating the submission is pending review.
+  3. **Review queue view (`#review`, sandbox):** Dedicated view to inspect `pending` submissions and toggle `approved` / `rejected`.
 - **Shared primitives reused:** `@arctic-ai-ry/tokens`, `@arctic-ai-ry/ui` (`Card`, `Button`, `Badge`, `StatusBanner`).
 - **Accessibility notes:** Semantic HTML, labeled form fields with accessible error messages, keyboard focus styles, light/dark mode support via `@arctic-ai-ry/tokens/tokens.css`.
 

@@ -1,16 +1,28 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../App';
 
 describe('App (Event Calendar)', () => {
-  it('renders calendar heading, tier badge, and only approved events in the public list', () => {
+  beforeEach(() => {
+    window.location.hash = '';
+  });
+
+  it('defaults to a clean public calendar view without review or internal status info', () => {
     render(<App />);
     expect(screen.getByRole('heading', { name: /Event Calendar/i })).toBeInTheDocument();
-    expect(screen.getByText(/tier: sandbox/i)).toBeInTheDocument();
 
     const publicList = screen.getByTestId('public-events');
     expect(within(publicList).getByText(/Arctic AI Opening Meetup/i)).toBeInTheDocument();
     expect(within(publicList).queryByText(/Open Data Lightning Talks/i)).not.toBeInTheDocument();
+
+    expect(screen.queryByRole('heading', { name: /Submit an Event/i })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('moderation-queue')).not.toBeInTheDocument();
+
+    expect(screen.queryByText(/tier: sandbox/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/source: local/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/pending/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Synthetic Sandbox Data & Moderation/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Only approved events/i)).not.toBeInTheDocument();
   });
 
   it('filters visible public events by search query and location type', () => {
@@ -30,8 +42,12 @@ describe('App (Event Calendar)', () => {
     expect(within(publicList).queryByText(/Arctic AI Opening Meetup/i)).not.toBeInTheDocument();
   });
 
-  it('submits a valid external event into the pending queue and shows confirmation banner', () => {
+  it('separates event submission into its own view and routes submissions to the review queue', () => {
     render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Submit event/i }));
+    expect(screen.queryByTestId('public-events')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('moderation-queue')).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText(/Event title/i), {
       target: { value: 'Community Vision Hack Night' },
@@ -55,20 +71,23 @@ describe('App (Event Calendar)', () => {
       target: { value: 'vision, community' },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Submit event/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Submit for review/i }));
 
     expect(
       screen.getAllByRole('status').some((el) => /pending review/i.test(el.textContent ?? '')),
     ).toBe(true);
 
-    const publicList = screen.getByTestId('public-events');
-    expect(within(publicList).queryByText('Community Vision Hack Night')).not.toBeInTheDocument();
-
+    fireEvent.click(screen.getByRole('button', { name: /Review queue/i }));
     const queue = screen.getByTestId('moderation-queue');
     expect(within(queue).getByText('Community Vision Hack Night')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Calendar$/i }));
+    const publicList = screen.getByTestId('public-events');
+    expect(within(publicList).queryByText('Community Vision Hack Night')).not.toBeInTheDocument();
   });
 
   it('shows validation errors for invalid submission such as javascript: URL', () => {
+    window.location.hash = '#submit';
     render(<App />);
 
     fireEvent.change(screen.getByLabelText(/Event title/i), {
@@ -90,14 +109,16 @@ describe('App (Event Calendar)', () => {
       target: { value: 'javascript:alert(1)' },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Submit event/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Submit for review/i }));
 
     expect(screen.getByRole('alert')).toHaveTextContent(/url/i);
   });
 
-  it('lets a reviewer approve a pending event so it moves to the public calendar', () => {
+  it('opens the review queue view via #review and moves approved events to the calendar view', () => {
+    window.location.hash = '#review';
     render(<App />);
 
+    expect(screen.queryByTestId('public-events')).not.toBeInTheDocument();
     const queue = screen.getByTestId('moderation-queue');
     const pendingCard = within(queue)
       .getByText(/Open Data Lightning Talks/i)
@@ -107,6 +128,7 @@ describe('App (Event Calendar)', () => {
 
     fireEvent.click(within(pendingCard).getByRole('button', { name: /Approve/i }));
 
+    fireEvent.click(screen.getByRole('button', { name: /^Calendar$/i }));
     const publicList = screen.getByTestId('public-events');
     expect(within(publicList).getByText(/Open Data Lightning Talks/i)).toBeInTheDocument();
   });
