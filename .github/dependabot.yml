@@ -11,6 +11,11 @@ updates:
           - 'patch'
         patterns:
           - '*'
+    ignore:
+      # Keep @types/node aligned with the CI/release Node runtime (24 LTS).
+      - dependency-name: '@types/node'
+        update-types:
+          - 'version-update:semver-major'
   - package-ecosystem: 'github-actions'
     directory: '/'
     schedule:
