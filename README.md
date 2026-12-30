@@ -1,7 +1,7 @@
 # Event Calendar
 
 ![Tier](https://img.shields.io/badge/tier-sandbox-013047)
-![Visibility](https://img.shields.io/badge/visibility-private-06547f)
+![Visibility](https://img.shields.io/badge/visibility-public-17b588)
 ![LLM Mode](https://img.shields.io/badge/LLM-BYOK%20%2F%20Mock-17b588)
 ![License](https://img.shields.io/badge/license-MIT-06547f)
 
