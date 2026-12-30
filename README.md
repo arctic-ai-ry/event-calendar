@@ -29,6 +29,57 @@ npm run test:coverage # optional v8 coverage report
 npm run build
 ```
 
+## Embedding on a Website (e.g. `arcai.fi`)
+
+Use `?lang=` (`fi` default, or `en`) and `?embed=1` to hide the standalone header, navigation, and language switcher so the host website owns page chrome and SEO.
+
+### 1. Google Workspace Calendars & Service Account
+
+- Create two calendars: **Public** (`approved` events) and **Pending** (new external submissions).
+- Create a Google Cloud service account with the Calendar API enabled, and share both calendars with the service account email.
+- Share both calendars with authorized reviewers in Google Workspace (**approve** = move Pending → Public; **reject** = delete).
+
+### 2. Deploy Frontend + Server API (Secrets Server-Side Only)
+
+Build the static frontend (`npm run build` → `dist/`) and host `/api/events` on a Node/serverless runtime (ideally same origin, e.g. `events.arcai.fi`), configured with:
+
+- `EVENT_STORE=google-calendar`
+- `GOOGLE_CALENDAR_PUBLIC_ID`
+- `GOOGLE_CALENDAR_PENDING_ID`
+- `GOOGLE_SERVICE_ACCOUNT_EMAIL`
+- `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY`
+- `GOOGLE_CALENDAR_CACHE_TTL_MS=60000`
+- `ALLOW_API_MODERATION=false` _(default in prod / `google-calendar` mode)_
+- `VITE_ENABLE_REVIEW_UI=false` _(default in prod builds)_
+
+Never expose service account keys or LLM keys via `VITE_*` variables.
+
+### 3. Embed Snippets (`<iframe>`)
+
+```html
+<!-- Finnish public events list (/tapahtumat/) -->
+<iframe
+  src="https://events.arcai.fi/?lang=fi&embed=1"
+  title="Arctic AI Tapahtumat"
+  style="width: 100%; border: 0; min-height: 600px;"
+></iframe>
+
+<!-- Finnish event submission form (/tapahtumat/ilmoita/) -->
+<iframe
+  src="https://events.arcai.fi/?lang=fi&embed=1#submit"
+  title="Ilmoita tapahtuma"
+  style="width: 100%; border: 0; min-height: 760px;"
+></iframe>
+```
+
+Use `?lang=en&embed=1` on English pages (e.g. `/en/events/`). For best SEO later, Astro can fetch `GET /api/events` directly and render the cards natively.
+
+### 4. Pre-Launch Checklist
+
+- [ ] Auto-load from `GET /api/events` and send submissions directly to `POST /api/events` in production builds (instead of starting on local synthetic fixtures).
+- [ ] Add basic spam protection on `POST /api/events` (honeypot field + server-side rate limit).
+- [ ] Optional: emit iframe height via `postMessage` so embedded views auto-resize without scrollbars.
+
 ## Live LLM Calls (Optional, Server-Side BYOK)
 
 To test against a real OpenAI-compatible endpoint without exposing keys to the browser:
