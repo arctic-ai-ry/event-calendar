@@ -84,6 +84,6 @@ First feature test cases to write before implementing the calendar:
 
 - [x] Starter template baseline tests pass in mock mode with zero API keys set
 - [x] Uses only synthetic data
-- [ ] First calendar feature tests written failing first (Red → Green via `spec-tdd`)
-- [ ] Passes `typecheck`, `lint`, `format:check`, `test`, `build`, and secret scanning
+- [x] First calendar feature tests written failing first (Red → Green via `spec-tdd`)
+- [x] Passes `typecheck`, `lint`, `format:check`, `test`, `build`, and secret scanning
 - [ ] Documents setup and `.env.example` variables

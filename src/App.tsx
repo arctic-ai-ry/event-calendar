@@ -1,128 +1,395 @@
-import { useState, type SubmitEvent } from 'react';
+import { useMemo, useState, type SubmitEvent } from 'react';
 import { Badge, Button, Card, StatusBanner } from '@arctic-ai-ry/ui';
-import { DEFAULT_MOCK_MODEL, requestGeneration, type GenerationTarget } from './lib/api';
-import type { LlmResult } from './lib/llm';
+import {
+  INITIAL_SYNTHETIC_EVENTS,
+  createEventRecord,
+  filterPublicEvents,
+  validateEventInput,
+  type CalendarEvent,
+  type EventStatus,
+  type LocationFilter,
+} from './lib/events';
+
+const INPUT_CLASS =
+  'w-full rounded-none border border-border bg-surface-muted px-3 py-2 font-sans text-sm text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring';
+
+function formatEventDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+}
 
 /**
- * Starter UI demonstrating Tailwind CSS v4, `@arctic-ai-ry/tokens`,
- * `@arctic-ai-ry/ui`, deterministic mock mode, and the server-side `/api/generate` proxy.
+ * Arctic AI Event Calendar UI (sandbox milestone).
+ *
+ * Displays approved AI events, allows external organizers to submit new
+ * proposals into a pending moderation queue, and provides a lightweight
+ * reviewer queue to approve or reject pending submissions.
  */
 export function App() {
-  const [prompt, setPrompt] = useState('Summarize how a volunteer AI pilot starts with SPEC.md.');
-  const [result, setResult] = useState<LlmResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+  const [events, setEvents] = useState<CalendarEvent[]>(INITIAL_SYNTHETIC_EVENTS);
+  const [search, setSearch] = useState('');
+  const [selectedTag, setSelectedTag] = useState('');
+  const [locationType, setLocationType] = useState<LocationFilter>('all');
 
-  const activeMode = result?.mode ?? 'mock';
-  const activeModel = result?.model ?? DEFAULT_MOCK_MODEL;
+  const [title, setTitle] = useState('');
+  const [summary, setSummary] = useState('');
+  const [startsAt, setStartsAt] = useState('');
+  const [endsAt, setEndsAt] = useState('');
+  const [location, setLocation] = useState('');
+  const [organizer, setOrganizer] = useState('');
+  const [url, setUrl] = useState('');
+  const [tags, setTags] = useState('');
+  const [isExternal, setIsExternal] = useState(true);
 
-  async function runGeneration(target: GenerationTarget) {
-    setError(null);
-    setIsLoading(true);
-    try {
-      const response = await requestGeneration(prompt, target);
-      setResult(response);
-    } catch (err) {
-      setResult(null);
-      setError(err instanceof Error ? err.message : 'Unexpected error while generating output.');
-    } finally {
-      setIsLoading(false);
+  const [formErrors, setFormErrors] = useState<string[]>([]);
+  const [submissionNotice, setSubmissionNotice] = useState<string | null>(null);
+
+  const publicEvents = useMemo(
+    () => filterPublicEvents(events, { search, tag: selectedTag, locationType }),
+    [events, search, selectedTag, locationType],
+  );
+
+  const availableTags = useMemo(() => {
+    const tagSet = new Set<string>();
+    for (const event of events) {
+      if (event.status !== 'approved') continue;
+      for (const tag of event.tags) tagSet.add(tag);
     }
-  }
+    return [...tagSet].sort();
+  }, [events]);
+
+  const pendingEvents = useMemo(
+    () =>
+      events
+        .filter((event) => event.status === 'pending')
+        .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt)),
+    [events],
+  );
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    void runGeneration('mock');
+    setSubmissionNotice(null);
+
+    const validation = validateEventInput({
+      title,
+      summary,
+      startsAt,
+      endsAt: endsAt || undefined,
+      location,
+      organizer,
+      isExternal,
+      url,
+      tags,
+    });
+
+    if (!validation.ok) {
+      setFormErrors(validation.errors);
+      return;
+    }
+
+    const record = createEventRecord(validation.data, `evt-${Date.now()}`);
+    setEvents((current) => [...current, record]);
+    setFormErrors([]);
+    setSubmissionNotice(`"${record.title}" submitted and is pending review before publication.`);
+
+    setTitle('');
+    setSummary('');
+    setStartsAt('');
+    setEndsAt('');
+    setLocation('');
+    setOrganizer('');
+    setUrl('');
+    setTags('');
+    setIsExternal(true);
   }
 
-  function handleClear() {
-    setPrompt('');
-    setResult(null);
-    setError(null);
+  function updateEventStatus(id: string, status: EventStatus) {
+    setEvents((current) => current.map((item) => (item.id === id ? { ...item, status } : item)));
   }
 
   return (
-    <main className="mx-auto flex max-w-[760px] flex-col gap-6 px-4 py-8">
+    <main className="mx-auto flex max-w-[960px] flex-col gap-6 px-4 py-8">
       <header className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="arcai-title m-0 text-[clamp(1.75rem,3.2vw,2.5rem)]">
-              Arctic AI Starter App
+              Arctic AI Event Calendar
             </h1>
             <p className="mt-1 mb-0 text-sm text-text-muted">
-              Template powered by <code>@arctic-ai-ry/tokens</code>, <code>@arctic-ai-ry/ui</code>,
-              and Tailwind CSS
+              Tapahtumakalenteri tekoälytapahtumille — open for Arctic AI ry and external
+              organizers.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Badge tone="info">tier: sandbox</Badge>
-            <Badge tone={activeMode === 'live' ? 'warning' : 'success'}>mode: {activeMode}</Badge>
+            <Badge tone="success">{publicEvents.length} published</Badge>
+            <Badge tone="warning">{pendingEvents.length} pending</Badge>
           </div>
         </div>
         <div className="arcai-gradient-line" aria-hidden="true" />
       </header>
 
-      <StatusBanner tone="info" title="Synthetic Data & Zero-Cost Mock Mode">
-        Use synthetic or anonymized prompts only. No API key is needed locally or in PR CI. For live
-        OpenAI-compatible calls, configure <code>.env</code> and run <code>npm run dev:api</code> so
-        requests go through <code>/api/generate</code> on the server.
+      <StatusBanner tone="info" title="Synthetic Sandbox Data & Moderation">
+        All events below are synthetic fixtures with no real PII. New external submissions enter the
+        pending queue and require reviewer approval before appearing in the public calendar.
       </StatusBanner>
 
       <Card
-        title="Model Contract Playground"
-        subtitle="Verify prompt input, deterministic mock output, or the local /api/generate proxy."
-        headerAside={<Badge tone="neutral">{activeModel}</Badge>}
+        title="Upcoming AI Events"
+        subtitle="Only approved events are displayed publicly, sorted chronologically."
       >
-        <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
-          <label className="text-sm font-semibold" htmlFor="prompt-input">
-            Synthetic prompt
+        <div className="mb-4 grid gap-3 sm:grid-cols-3">
+          <label className="flex flex-col gap-1 text-xs font-semibold text-text-muted">
+            Search events
+            <input
+              type="search"
+              className={INPUT_CLASS}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Title, city, organizer..."
+            />
           </label>
-          <textarea
-            id="prompt-input"
-            className="min-h-24 w-full resize-y rounded-none border border-border bg-surface-muted p-3 font-sans text-base text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            placeholder="Enter a synthetic test prompt..."
-          />
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="submit" disabled={isLoading}>
-              {isLoading ? 'Running…' : 'Run mock prompt'}
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={isLoading}
-              onClick={() => void runGeneration('server')}
+          <label className="flex flex-col gap-1 text-xs font-semibold text-text-muted">
+            Tag
+            <select
+              className={INPUT_CLASS}
+              value={selectedTag}
+              onChange={(e) => setSelectedTag(e.target.value)}
             >
-              Send via /api/generate
-            </Button>
-            <Button type="button" variant="ghost" onClick={handleClear}>
-              Clear
-            </Button>
+              <option value="">All tags</option>
+              {availableTags.map((tag) => (
+                <option key={tag} value={tag}>
+                  {tag}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-xs font-semibold text-text-muted">
+            Format
+            <select
+              className={INPUT_CLASS}
+              value={locationType}
+              onChange={(e) => setLocationType(e.target.value as LocationFilter)}
+            >
+              <option value="all">All formats</option>
+              <option value="in-person">In-person</option>
+              <option value="online">Online</option>
+            </select>
+          </label>
+        </div>
+
+        <div className="flex flex-col gap-3" data-testid="public-events">
+          {publicEvents.length === 0 ? (
+            <p className="m-0 border border-border bg-surface-muted p-4 text-sm text-text-muted">
+              No approved events match the current filters.
+            </p>
+          ) : (
+            publicEvents.map((item) => (
+              <article
+                key={item.id}
+                className="flex flex-col gap-2 border border-border bg-surface-muted p-4"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h3 className="m-0 text-base font-semibold">{item.title}</h3>
+                    <p className="mt-1 mb-0 text-xs text-text-muted">
+                      {formatEventDate(item.startsAt)} · {item.location} · {item.organizer}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {item.isExternal && <Badge tone="info">external</Badge>}
+                    {item.tags.map((tag) => (
+                      <Badge key={tag} tone="neutral">
+                        {tag}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+                <p className="m-0 text-sm">{item.summary}</p>
+                <a
+                  href={item.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-sm font-semibold underline"
+                >
+                  Event details
+                </a>
+              </article>
+            ))
+          )}
+        </div>
+      </Card>
+
+      <Card
+        title="Submit an Event"
+        subtitle="External and internal organizers can propose an AI event for review."
+      >
+        {formErrors.length > 0 && (
+          <div className="mb-4">
+            <StatusBanner tone="danger" title="Please fix the submission errors">
+              <ul className="m-0 list-disc pl-4">
+                {formErrors.map((err) => (
+                  <li key={err}>{err}</li>
+                ))}
+              </ul>
+            </StatusBanner>
+          </div>
+        )}
+
+        {submissionNotice && (
+          <div className="mb-4">
+            <StatusBanner tone="success" title="Submission received">
+              {submissionNotice}
+            </StatusBanner>
+          </div>
+        )}
+
+        <form className="grid gap-4 sm:grid-cols-2" onSubmit={handleSubmit} noValidate>
+          <label className="flex flex-col gap-1 text-sm font-semibold sm:col-span-2">
+            Event title
+            <input
+              type="text"
+              className={INPUT_CLASS}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="e.g. Nordic AI Safety Meetup"
+            />
+          </label>
+
+          <label className="flex flex-col gap-1 text-sm font-semibold sm:col-span-2">
+            Summary
+            <textarea
+              className={`${INPUT_CLASS} min-h-20 resize-y`}
+              value={summary}
+              onChange={(e) => setSummary(e.target.value)}
+              placeholder="Short description of the event..."
+            />
+          </label>
+
+          <label className="flex flex-col gap-1 text-sm font-semibold">
+            Starts at
+            <input
+              type="datetime-local"
+              className={INPUT_CLASS}
+              value={startsAt}
+              onChange={(e) => setStartsAt(e.target.value)}
+            />
+          </label>
+
+          <label className="flex flex-col gap-1 text-sm font-semibold">
+            Ends at (optional)
+            <input
+              type="datetime-local"
+              className={INPUT_CLASS}
+              value={endsAt}
+              onChange={(e) => setEndsAt(e.target.value)}
+            />
+          </label>
+
+          <label className="flex flex-col gap-1 text-sm font-semibold">
+            Location
+            <input
+              type="text"
+              className={INPUT_CLASS}
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
+              placeholder="City/venue or Online"
+            />
+          </label>
+
+          <label className="flex flex-col gap-1 text-sm font-semibold">
+            Organizer
+            <input
+              type="text"
+              className={INPUT_CLASS}
+              value={organizer}
+              onChange={(e) => setOrganizer(e.target.value)}
+              placeholder="Organization or community name"
+            />
+          </label>
+
+          <label className="flex flex-col gap-1 text-sm font-semibold">
+            Event URL
+            <input
+              type="url"
+              className={INPUT_CLASS}
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder="https://example.org/event"
+            />
+          </label>
+
+          <label className="flex flex-col gap-1 text-sm font-semibold">
+            Tags (comma-separated)
+            <input
+              type="text"
+              className={INPUT_CLASS}
+              value={tags}
+              onChange={(e) => setTags(e.target.value)}
+              placeholder="meetup, workshop, rag"
+            />
+          </label>
+
+          <label className="flex items-center gap-2 text-sm font-semibold sm:col-span-2">
+            <input
+              type="checkbox"
+              checked={isExternal}
+              onChange={(e) => setIsExternal(e.target.checked)}
+            />
+            External submission (outside Arctic AI ry)
+          </label>
+
+          <div className="sm:col-span-2">
+            <Button type="submit">Submit event</Button>
           </div>
         </form>
       </Card>
 
-      {error && (
-        <StatusBanner tone="danger" title="Request failed">
-          {error}
-        </StatusBanner>
-      )}
-
-      {result && (
-        <Card
-          title="Output"
-          subtitle={`Returned in ${result.mode} mode by ${result.model}`}
-          headerAside={<Badge tone="success">ok</Badge>}
-        >
-          <pre
-            className="m-0 rounded-none border border-border bg-surface-muted p-4 font-mono text-sm whitespace-pre-wrap break-words"
-            data-testid="llm-output"
-          >
-            {result.text}
-          </pre>
-        </Card>
-      )}
+      <Card
+        title="Moderation Queue (Sandbox)"
+        subtitle="Review pending submissions before they appear in the public calendar."
+      >
+        <div className="flex flex-col gap-3" data-testid="moderation-queue">
+          {pendingEvents.length === 0 ? (
+            <p className="m-0 text-sm text-text-muted">No pending submissions right now.</p>
+          ) : (
+            pendingEvents.map((item) => (
+              <article
+                key={item.id}
+                className="flex flex-col gap-2 border border-border bg-surface-muted p-4"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h3 className="m-0 text-base font-semibold">{item.title}</h3>
+                    <p className="mt-1 mb-0 text-xs text-text-muted">
+                      {formatEventDate(item.startsAt)} · {item.location} · {item.organizer}
+                    </p>
+                  </div>
+                  <Badge tone="warning">pending</Badge>
+                </div>
+                <p className="m-0 text-sm">{item.summary}</p>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => updateEventStatus(item.id, 'approved')}
+                  >
+                    Approve
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => updateEventStatus(item.id, 'rejected')}
+                  >
+                    Reject
+                  </Button>
+                </div>
+              </article>
+            ))
+          )}
+        </div>
+      </Card>
     </main>
   );
 }

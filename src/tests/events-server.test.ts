@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'vitest';
+import { createEventsHandler } from '../../server/events-handler';
+import type { CalendarEvent } from '../lib/events';
+
+const SEED_EVENTS: CalendarEvent[] = [
+  {
+    id: 'evt-2',
+    title: 'Second Approved Event',
+    summary: 'Later synthetic AI demo day.',
+    startsAt: '2027-05-10T15:00:00Z',
+    location: 'Online',
+    organizer: 'Arctic AI ry',
+    isExternal: false,
+    url: 'https://example.org/second',
+    tags: ['demo'],
+    status: 'approved',
+  },
+  {
+    id: 'evt-1',
+    title: 'First Approved Event',
+    summary: 'Earlier synthetic AI meetup.',
+    startsAt: '2027-02-10T17:00:00Z',
+    location: 'Helsinki',
+    organizer: 'Arctic AI ry',
+    isExternal: false,
+    url: 'https://example.org/first',
+    tags: ['meetup'],
+    status: 'approved',
+  },
+  {
+    id: 'evt-pending',
+    title: 'Hidden Pending Submission',
+    summary: 'Should not appear on GET /api/events.',
+    startsAt: '2027-01-15T17:00:00Z',
+    location: 'Tampere',
+    organizer: 'External Partner',
+    isExternal: true,
+    url: 'https://example.org/pending',
+    tags: ['meetup'],
+    status: 'pending',
+  },
+];
+
+describe('createEventsHandler', () => {
+  it('GET /api/events returns only approved events sorted chronologically', () => {
+    const handler = createEventsHandler(SEED_EVENTS);
+    const res = handler({ method: 'GET', path: '/api/events' });
+
+    expect(res.status).toBe(200);
+    expect('events' in res.body && res.body.events.map((e) => e.id)).toEqual(['evt-1', 'evt-2']);
+  });
+
+  it('POST /api/events forces status pending even if payload sends status approved', () => {
+    const handler = createEventsHandler(SEED_EVENTS);
+    const res = handler({
+      method: 'POST',
+      path: '/api/events',
+      body: JSON.stringify({
+        title: 'External Community Hackathon',
+        summary: 'Weekend hackathon for open-source AI tools.',
+        startsAt: '2027-03-01T09:00:00Z',
+        location: 'Oulu',
+        organizer: 'Outside Org',
+        isExternal: true,
+        url: 'https://example.org/hackathon',
+        tags: ['hackathon'],
+        status: 'approved',
+      }),
+    });
+
+    expect(res.status).toBe(201);
+    if ('event' in res.body) {
+      expect(res.body.event.status).toBe('pending');
+      expect(res.body.event.isExternal).toBe(true);
+    }
+
+    const listRes = handler({ method: 'GET', path: '/api/events' });
+    expect('events' in listRes.body && listRes.body.events.map((e) => e.id)).toEqual([
+      'evt-1',
+      'evt-2',
+    ]);
+  });
+
+  it('POST /api/events rejects invalid JSON, javascript: URLs, and oversized bodies', () => {
+    const handler = createEventsHandler([]);
+
+    expect(handler({ method: 'POST', path: '/api/events', body: '{bad' }).status).toBe(400);
+
+    const badUrl = handler({
+      method: 'POST',
+      path: '/api/events',
+      body: JSON.stringify({
+        title: 'Bad URL Event',
+        summary: 'Attempts unsafe scheme.',
+        startsAt: '2027-03-01T09:00:00Z',
+        location: 'Online',
+        organizer: 'External Org',
+        url: 'javascript:alert(1)',
+      }),
+    });
+    expect(badUrl.status).toBe(400);
+
+    const tooLarge = handler({
+      method: 'POST',
+      path: '/api/events',
+      body: JSON.stringify({ title: 'a'.repeat(33_000) }),
+    });
+    expect(tooLarge.status).toBe(413);
+  });
+
+  it('returns 404 for unknown routes and 405 for unsupported methods', () => {
+    const handler = createEventsHandler([]);
+    expect(handler({ method: 'GET', path: '/api/unknown' }).status).toBe(404);
+    expect(handler({ method: 'DELETE', path: '/api/events' }).status).toBe(405);
+  });
+});
