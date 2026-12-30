@@ -5,6 +5,7 @@ import { App } from '../App';
 describe('App (Event Calendar)', () => {
   beforeEach(() => {
     window.location.hash = '';
+    window.localStorage.clear();
   });
 
   it('defaults to a clean public calendar view without review or internal status info', () => {
@@ -131,5 +132,20 @@ describe('App (Event Calendar)', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Calendar$/i }));
     const publicList = screen.getByTestId('public-events');
     expect(within(publicList).getByText(/Open Data Lightning Talks/i)).toBeInTheDocument();
+  });
+
+  it('switches UI chrome to Finnish while keeping event titles unchanged', () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'FI' }));
+
+    expect(document.documentElement.lang).toBe('fi');
+    expect(
+      screen.getByRole('heading', { name: /Arctic AI -tapahtumakalenteri/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Lähetä tapahtuma/i })).toBeInTheDocument();
+
+    const publicList = screen.getByTestId('public-events');
+    expect(within(publicList).getByText(/Arctic AI Opening Meetup/i)).toBeInTheDocument();
   });
 });

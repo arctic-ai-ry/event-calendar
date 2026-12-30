@@ -85,6 +85,7 @@ export interface EventStore {
   2. **Submit event view (`#submit`):** Structured form for external and internal organizers with inline validation and confirmation banner stating the submission is pending review.
   3. **Review queue view (`#review`, sandbox):** Dedicated view to inspect `pending` submissions and toggle `approved` / `rejected`.
 - **Shared primitives reused:** `@arctic-ai-ry/tokens`, `@arctic-ai-ry/ui` (`Card`, `Button`, `Badge`, `StatusBanner`).
+- **Supported locales:** `en` / `fi` (typed dictionaries, `Intl.DateTimeFormat` in `Europe/Helsinki`, UI chrome only; submitted event text remains in its original language).
 - **Accessibility notes:** Semantic HTML, labeled form fields with accessible error messages, keyboard focus styles, light/dark mode support via `@arctic-ai-ry/tokens/tokens.css`.
 
 ## 6. Acceptance Criteria & Test Cases (Write First)

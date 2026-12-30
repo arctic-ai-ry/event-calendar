@@ -10,18 +10,20 @@ import {
   type LocationFilter,
 } from './lib/events';
 import { fetchPublicEvents, submitEventRequest, updateEventStatusRequest } from './lib/events-api';
+import {
+  applyLocale,
+  detectInitialLocale,
+  formatDateTime,
+  getMessages,
+  readStoredLocale,
+  type Locale,
+} from './lib/i18n';
 import { downloadIcsFile, generateCalendarIcs, generateEventIcs, getIcsFilename } from './lib/ics';
 
 type AppView = 'calendar' | 'submit' | 'review';
 
 const INPUT_CLASS =
   'w-full rounded-none border border-border bg-surface-muted px-3 py-2 font-sans text-sm text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring';
-
-function formatEventDate(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return date.toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
-}
 
 function parseViewFromHash(hash: string): AppView {
   if (hash === '#submit') return 'submit';
@@ -33,9 +35,13 @@ function parseViewFromHash(hash: string): AppView {
  * Arctic AI Event Calendar UI (sandbox milestone).
  *
  * Separates public event viewing (`#calendar` / default), external event
- * submission (`#submit`), and moderation review (`#review`) into distinct views.
+ * submission (`#submit`), and moderation review (`#review`) into distinct views,
+ * with zero-dependency `en` / `fi` UI localization.
  */
 export function App() {
+  const [locale, setLocale] = useState<Locale>(() => detectInitialLocale(readStoredLocale()));
+  const t = getMessages(locale);
+
   const [activeView, setActiveView] = useState<AppView>(() =>
     typeof window === 'undefined' ? 'calendar' : parseViewFromHash(window.location.hash),
   );
@@ -59,6 +65,10 @@ export function App() {
   const [apiSource, setApiSource] = useState<'local' | 'api'>('local');
   const [apiError, setApiError] = useState<string | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
+
+  useEffect(() => {
+    applyLocale(locale);
+  }, [locale]);
 
   useEffect(() => {
     function handleHashChange() {
@@ -122,7 +132,11 @@ export function App() {
     const record = createEventRecord(validation.data, `evt-${Date.now()}`);
     setEvents((current) => [...current, record]);
     setFormErrors([]);
-    setSubmissionNotice(`"${record.title}" submitted and is pending review before publication.`);
+    setSubmissionNotice(
+      locale === 'fi'
+        ? `"${record.title}" lähetetty ja odottaa tarkistusta ennen julkaisua.`
+        : `"${record.title}" submitted and is pending review before publication.`,
+    );
 
     if (apiSource === 'api') {
       void submitEventRequest(validation.data)
@@ -130,7 +144,7 @@ export function App() {
           setEvents((current) => current.map((item) => (item.id === record.id ? saved : item)));
         })
         .catch((err) => {
-          setApiError(err instanceof Error ? err.message : 'Failed to sync submission to API.');
+          setApiError(err instanceof Error ? err.message : t.apiSubmitFallbackError);
         });
     }
 
@@ -149,7 +163,7 @@ export function App() {
     setEvents((current) => current.map((item) => (item.id === id ? { ...item, status } : item)));
     if (apiSource === 'api') {
       void updateEventStatusRequest(id, status).catch((err) => {
-        setApiError(err instanceof Error ? err.message : 'Failed to update event status on API.');
+        setApiError(err instanceof Error ? err.message : t.apiStatusFallbackError);
       });
     }
   }
@@ -165,7 +179,7 @@ export function App() {
       });
       setApiSource('api');
     } catch (err) {
-      setApiError(err instanceof Error ? err.message : 'Failed to reach /api/events.');
+      setApiError(err instanceof Error ? err.message : t.apiSyncFallbackError);
     } finally {
       setIsSyncing(false);
     }
@@ -174,26 +188,41 @@ export function App() {
   return (
     <main className="mx-auto flex max-w-[960px] flex-col gap-6 px-4 py-8">
       <header className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 className="arcai-title m-0 text-[clamp(1.75rem,3.2vw,2.5rem)]">
-              Arctic AI Event Calendar
-            </h1>
-            <p className="mt-1 mb-0 text-sm text-text-muted">
-              Tapahtumakalenteri tekoälytapahtumille — open for Arctic AI ry and external
-              organizers.
-            </p>
+            <h1 className="arcai-title m-0 text-[clamp(1.75rem,3.2vw,2.5rem)]">{t.appTitle}</h1>
+            <p className="mt-1 mb-0 text-sm text-text-muted">{t.appSubtitle}</p>
+          </div>
+          <div className="flex gap-1" role="group" aria-label={t.languageLabel}>
+            <Button
+              type="button"
+              size="sm"
+              variant={locale === 'en' ? 'primary' : 'secondary'}
+              aria-pressed={locale === 'en'}
+              onClick={() => setLocale('en')}
+            >
+              EN
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={locale === 'fi' ? 'primary' : 'secondary'}
+              aria-pressed={locale === 'fi'}
+              onClick={() => setLocale('fi')}
+            >
+              FI
+            </Button>
           </div>
         </div>
         <div className="arcai-gradient-line" aria-hidden="true" />
-        <nav className="flex flex-wrap gap-2" aria-label="Calendar views">
+        <nav className="flex flex-wrap gap-2" aria-label={t.navLabel}>
           <Button
             type="button"
             variant={activeView === 'calendar' ? 'primary' : 'secondary'}
             aria-current={activeView === 'calendar' ? 'page' : undefined}
             onClick={() => navigateTo('calendar')}
           >
-            Calendar
+            {t.navCalendar}
           </Button>
           <Button
             type="button"
@@ -201,7 +230,7 @@ export function App() {
             aria-current={activeView === 'submit' ? 'page' : undefined}
             onClick={() => navigateTo('submit')}
           >
-            Submit event
+            {t.navSubmit}
           </Button>
           <Button
             type="button"
@@ -209,36 +238,41 @@ export function App() {
             aria-current={activeView === 'review' ? 'page' : undefined}
             onClick={() => navigateTo('review')}
           >
-            {activeView === 'calendar' ? 'Review queue' : `Review queue (${pendingEvents.length})`}
+            {activeView === 'calendar' ? t.navReview : `${t.navReview} (${pendingEvents.length})`}
           </Button>
         </nav>
         {activeView !== 'calendar' && (
           <div className="flex flex-wrap gap-2">
-            <Badge tone="info">tier: sandbox</Badge>
-            <Badge tone={apiSource === 'api' ? 'success' : 'neutral'}>source: {apiSource}</Badge>
-            <Badge tone="success">{publicEvents.length} published</Badge>
-            <Badge tone="warning">{pendingEvents.length} pending</Badge>
+            <Badge tone="info">{t.tierBadge}</Badge>
+            <Badge tone={apiSource === 'api' ? 'success' : 'neutral'}>
+              {t.sourcePrefix} {apiSource}
+            </Badge>
+            <Badge tone="success">
+              {publicEvents.length} {t.publishedSuffix}
+            </Badge>
+            <Badge tone="warning">
+              {pendingEvents.length} {t.pendingSuffix}
+            </Badge>
           </div>
         )}
       </header>
 
       {activeView !== 'calendar' && (
-        <StatusBanner tone="info" title="Synthetic Sandbox Data & Moderation">
-          All events below are synthetic fixtures with no real PII. New external submissions enter
-          the pending queue and require reviewer approval before appearing in the public calendar.
+        <StatusBanner tone="info" title={t.sandboxBannerTitle}>
+          {t.sandboxBannerBody}
         </StatusBanner>
       )}
 
       {apiError && (
-        <StatusBanner tone="danger" title="API sync failed">
+        <StatusBanner tone="danger" title={t.apiErrorTitle}>
           {apiError}
         </StatusBanner>
       )}
 
       {activeView === 'calendar' && (
         <Card
-          title="Upcoming AI Events"
-          subtitle="Browse upcoming AI events sorted chronologically."
+          title={t.calendarTitle}
+          subtitle={t.calendarSubtitle}
           headerAside={
             <div className="flex flex-wrap gap-2">
               <Button
@@ -249,7 +283,7 @@ export function App() {
                   downloadIcsFile(generateCalendarIcs(publicEvents), 'arctic-ai-events.ics')
                 }
               >
-                Export .ics
+                {t.exportIcs}
               </Button>
               <Button
                 type="button"
@@ -257,14 +291,14 @@ export function App() {
                 disabled={isSyncing}
                 onClick={() => void handleSyncFromApi()}
               >
-                {isSyncing ? 'Syncing…' : 'Sync /api/events'}
+                {isSyncing ? t.syncingApi : t.syncApi}
               </Button>
             </div>
           }
         >
           <div className="mb-4 grid gap-3 sm:grid-cols-3">
             <label className="flex flex-col gap-1 text-xs font-semibold text-text-muted">
-              Search events
+              {t.filterSearchLabel}
               <input
                 id="filter-search"
                 name="search"
@@ -272,11 +306,11 @@ export function App() {
                 className={INPUT_CLASS}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Title, city, organizer..."
+                placeholder={t.filterSearchPlaceholder}
               />
             </label>
             <label className="flex flex-col gap-1 text-xs font-semibold text-text-muted">
-              Tag
+              {t.filterTagLabel}
               <select
                 id="filter-tag"
                 name="tag"
@@ -284,7 +318,7 @@ export function App() {
                 value={selectedTag}
                 onChange={(e) => setSelectedTag(e.target.value)}
               >
-                <option value="">All tags</option>
+                <option value="">{t.filterTagAll}</option>
                 {availableTags.map((tag) => (
                   <option key={tag} value={tag}>
                     {tag}
@@ -293,7 +327,7 @@ export function App() {
               </select>
             </label>
             <label className="flex flex-col gap-1 text-xs font-semibold text-text-muted">
-              Format
+              {t.filterFormatLabel}
               <select
                 id="filter-format"
                 name="locationType"
@@ -301,9 +335,9 @@ export function App() {
                 value={locationType}
                 onChange={(e) => setLocationType(e.target.value as LocationFilter)}
               >
-                <option value="all">All formats</option>
-                <option value="in-person">In-person</option>
-                <option value="online">Online</option>
+                <option value="all">{t.filterFormatAll}</option>
+                <option value="in-person">{t.filterFormatInPerson}</option>
+                <option value="online">{t.filterFormatOnline}</option>
               </select>
             </label>
           </div>
@@ -311,7 +345,7 @@ export function App() {
           <div className="flex flex-col gap-3" data-testid="public-events">
             {publicEvents.length === 0 ? (
               <p className="m-0 border border-border bg-surface-muted p-4 text-sm text-text-muted">
-                No approved events match the current filters.
+                {t.emptyEvents}
               </p>
             ) : (
               publicEvents.map((item) => (
@@ -323,11 +357,11 @@ export function App() {
                     <div>
                       <h3 className="m-0 text-base font-semibold">{item.title}</h3>
                       <p className="mt-1 mb-0 text-xs text-text-muted">
-                        {formatEventDate(item.startsAt)} · {item.location} · {item.organizer}
+                        {formatDateTime(item.startsAt, locale)} · {item.location} · {item.organizer}
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-1">
-                      {item.isExternal && <Badge tone="info">external</Badge>}
+                      {item.isExternal && <Badge tone="info">{t.externalBadge}</Badge>}
                       {item.tags.map((tag) => (
                         <Badge key={tag} tone="neutral">
                           {tag}
@@ -343,7 +377,7 @@ export function App() {
                       rel="noreferrer"
                       className="text-sm font-semibold underline"
                     >
-                      Event details
+                      {t.eventDetails}
                     </a>
                     <Button
                       type="button"
@@ -353,7 +387,7 @@ export function App() {
                         downloadIcsFile(generateEventIcs(item), getIcsFilename(item.title))
                       }
                     >
-                      Download .ics
+                      {t.downloadIcs}
                     </Button>
                   </div>
                 </article>
@@ -364,13 +398,10 @@ export function App() {
       )}
 
       {activeView === 'submit' && (
-        <Card
-          title="Submit an Event"
-          subtitle="External and internal organizers can propose an AI event for review."
-        >
+        <Card title={t.submitTitle} subtitle={t.submitSubtitle}>
           {formErrors.length > 0 && (
             <div className="mb-4">
-              <StatusBanner tone="danger" title="Please fix the submission errors">
+              <StatusBanner tone="danger" title={t.formErrorTitle}>
                 <ul className="m-0 list-disc pl-4">
                   {formErrors.map((err) => (
                     <li key={err}>{err}</li>
@@ -382,7 +413,7 @@ export function App() {
 
           {submissionNotice && (
             <div className="mb-4">
-              <StatusBanner tone="success" title="Submission received">
+              <StatusBanner tone="success" title={t.submissionReceivedTitle}>
                 {submissionNotice}
               </StatusBanner>
             </div>
@@ -390,7 +421,7 @@ export function App() {
 
           <form className="grid gap-4 sm:grid-cols-2" onSubmit={handleSubmit} noValidate>
             <label className="flex flex-col gap-1 text-sm font-semibold sm:col-span-2">
-              Event title
+              {t.fieldTitle}
               <input
                 id="event-title"
                 name="title"
@@ -398,24 +429,24 @@ export function App() {
                 className={INPUT_CLASS}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. Nordic AI Safety Meetup"
+                placeholder={t.fieldTitlePlaceholder}
               />
             </label>
 
             <label className="flex flex-col gap-1 text-sm font-semibold sm:col-span-2">
-              Summary
+              {t.fieldSummary}
               <textarea
                 id="event-summary"
                 name="summary"
                 className={`${INPUT_CLASS} min-h-20 resize-y`}
                 value={summary}
                 onChange={(e) => setSummary(e.target.value)}
-                placeholder="Short description of the event..."
+                placeholder={t.fieldSummaryPlaceholder}
               />
             </label>
 
             <label className="flex flex-col gap-1 text-sm font-semibold">
-              Starts at (local time)
+              {t.fieldStartsAt}
               <input
                 id="event-starts-at"
                 name="startsAt"
@@ -427,7 +458,7 @@ export function App() {
             </label>
 
             <label className="flex flex-col gap-1 text-sm font-semibold">
-              Ends at (local time, optional)
+              {t.fieldEndsAt}
               <input
                 id="event-ends-at"
                 name="endsAt"
@@ -439,7 +470,7 @@ export function App() {
             </label>
 
             <label className="flex flex-col gap-1 text-sm font-semibold">
-              Location
+              {t.fieldLocation}
               <input
                 id="event-location"
                 name="location"
@@ -447,12 +478,12 @@ export function App() {
                 className={INPUT_CLASS}
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
-                placeholder="City/venue or Online"
+                placeholder={t.fieldLocationPlaceholder}
               />
             </label>
 
             <label className="flex flex-col gap-1 text-sm font-semibold">
-              Organizer
+              {t.fieldOrganizer}
               <input
                 id="event-organizer"
                 name="organizer"
@@ -460,12 +491,12 @@ export function App() {
                 className={INPUT_CLASS}
                 value={organizer}
                 onChange={(e) => setOrganizer(e.target.value)}
-                placeholder="Organization or community name"
+                placeholder={t.fieldOrganizerPlaceholder}
               />
             </label>
 
             <label className="flex flex-col gap-1 text-sm font-semibold">
-              Event URL
+              {t.fieldUrl}
               <input
                 id="event-url"
                 name="url"
@@ -473,12 +504,12 @@ export function App() {
                 className={INPUT_CLASS}
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
-                placeholder="https://example.org/event"
+                placeholder={t.fieldUrlPlaceholder}
               />
             </label>
 
             <label className="flex flex-col gap-1 text-sm font-semibold">
-              Tags (comma-separated)
+              {t.fieldTags}
               <input
                 id="event-tags"
                 name="tags"
@@ -486,7 +517,7 @@ export function App() {
                 className={INPUT_CLASS}
                 value={tags}
                 onChange={(e) => setTags(e.target.value)}
-                placeholder="meetup, workshop, rag"
+                placeholder={t.fieldTagsPlaceholder}
               />
             </label>
 
@@ -498,24 +529,21 @@ export function App() {
                 checked={isExternal}
                 onChange={(e) => setIsExternal(e.target.checked)}
               />
-              External submission (outside Arctic AI ry)
+              {t.fieldExternal}
             </label>
 
             <div className="sm:col-span-2">
-              <Button type="submit">Submit for review</Button>
+              <Button type="submit">{t.submitButton}</Button>
             </div>
           </form>
         </Card>
       )}
 
       {activeView === 'review' && (
-        <Card
-          title="Moderation Queue (Sandbox)"
-          subtitle="Review pending submissions before they appear in the public calendar."
-        >
+        <Card title={t.reviewTitle} subtitle={t.reviewSubtitle}>
           <div className="flex flex-col gap-3" data-testid="moderation-queue">
             {pendingEvents.length === 0 ? (
-              <p className="m-0 text-sm text-text-muted">No pending submissions right now.</p>
+              <p className="m-0 text-sm text-text-muted">{t.emptyPending}</p>
             ) : (
               pendingEvents.map((item) => (
                 <article
@@ -526,10 +554,10 @@ export function App() {
                     <div>
                       <h3 className="m-0 text-base font-semibold">{item.title}</h3>
                       <p className="mt-1 mb-0 text-xs text-text-muted">
-                        {formatEventDate(item.startsAt)} · {item.location} · {item.organizer}
+                        {formatDateTime(item.startsAt, locale)} · {item.location} · {item.organizer}
                       </p>
                     </div>
-                    <Badge tone="warning">pending</Badge>
+                    <Badge tone="warning">{t.pendingBadge}</Badge>
                   </div>
                   <p className="m-0 text-sm">{item.summary}</p>
                   <div className="flex flex-wrap gap-2">
@@ -538,14 +566,14 @@ export function App() {
                       variant="secondary"
                       onClick={() => updateEventStatus(item.id, 'approved')}
                     >
-                      Approve
+                      {t.approveButton}
                     </Button>
                     <Button
                       type="button"
                       variant="secondary"
                       onClick={() => updateEventStatus(item.id, 'rejected')}
                     >
-                      Reject
+                      {t.rejectButton}
                     </Button>
                   </div>
                 </article>
