@@ -42,17 +42,17 @@ const SEED_EVENTS: CalendarEvent[] = [
 ];
 
 describe('createEventsHandler', () => {
-  it('GET /api/events returns only approved events sorted chronologically', () => {
+  it('GET /api/events returns only approved events sorted chronologically', async () => {
     const handler = createEventsHandler(SEED_EVENTS);
-    const res = handler({ method: 'GET', path: '/api/events' });
+    const res = await handler({ method: 'GET', path: '/api/events' });
 
     expect(res.status).toBe(200);
     expect('events' in res.body && res.body.events.map((e) => e.id)).toEqual(['evt-1', 'evt-2']);
   });
 
-  it('POST /api/events forces status pending even if payload sends status approved', () => {
+  it('POST /api/events forces status pending even if payload sends status approved', async () => {
     const handler = createEventsHandler(SEED_EVENTS);
-    const res = handler({
+    const res = await handler({
       method: 'POST',
       path: '/api/events',
       body: JSON.stringify({
@@ -74,19 +74,19 @@ describe('createEventsHandler', () => {
       expect(res.body.event.isExternal).toBe(true);
     }
 
-    const listRes = handler({ method: 'GET', path: '/api/events' });
+    const listRes = await handler({ method: 'GET', path: '/api/events' });
     expect('events' in listRes.body && listRes.body.events.map((e) => e.id)).toEqual([
       'evt-1',
       'evt-2',
     ]);
   });
 
-  it('POST /api/events rejects invalid JSON, javascript: URLs, and oversized bodies', () => {
+  it('POST /api/events rejects invalid JSON, javascript: URLs, and oversized bodies', async () => {
     const handler = createEventsHandler([]);
 
-    expect(handler({ method: 'POST', path: '/api/events', body: '{bad' }).status).toBe(400);
+    expect((await handler({ method: 'POST', path: '/api/events', body: '{bad' })).status).toBe(400);
 
-    const badUrl = handler({
+    const badUrl = await handler({
       method: 'POST',
       path: '/api/events',
       body: JSON.stringify({
@@ -100,7 +100,7 @@ describe('createEventsHandler', () => {
     });
     expect(badUrl.status).toBe(400);
 
-    const tooLarge = handler({
+    const tooLarge = await handler({
       method: 'POST',
       path: '/api/events',
       body: JSON.stringify({ title: 'a'.repeat(33_000) }),
@@ -108,16 +108,16 @@ describe('createEventsHandler', () => {
     expect(tooLarge.status).toBe(413);
   });
 
-  it('returns 404 for unknown routes and 405 for unsupported methods', () => {
+  it('returns 404 for unknown routes and 405 for unsupported methods', async () => {
     const handler = createEventsHandler([]);
-    expect(handler({ method: 'GET', path: '/api/unknown' }).status).toBe(404);
-    expect(handler({ method: 'DELETE', path: '/api/events' }).status).toBe(405);
+    expect((await handler({ method: 'GET', path: '/api/unknown' })).status).toBe(404);
+    expect((await handler({ method: 'DELETE', path: '/api/events' })).status).toBe(405);
   });
 
-  it('PATCH /api/events/:id/status approves a pending event so it appears on GET /api/events', () => {
+  it('PATCH /api/events/:id/status approves a pending event so it appears on GET /api/events', async () => {
     const handler = createEventsHandler(SEED_EVENTS);
 
-    const approve = handler({
+    const approve = await handler({
       method: 'PATCH',
       path: '/api/events/evt-pending/status',
       body: JSON.stringify({ status: 'approved' }),
@@ -125,7 +125,7 @@ describe('createEventsHandler', () => {
     expect(approve.status).toBe(200);
     expect('event' in approve.body && approve.body.event.status).toBe('approved');
 
-    const listRes = handler({ method: 'GET', path: '/api/events' });
+    const listRes = await handler({ method: 'GET', path: '/api/events' });
     expect('events' in listRes.body && listRes.body.events.map((e) => e.id)).toEqual([
       'evt-pending',
       'evt-1',
@@ -133,17 +133,17 @@ describe('createEventsHandler', () => {
     ]);
   });
 
-  it('PATCH /api/events/:id/status returns 400 for invalid status and 404 for unknown id', () => {
+  it('PATCH /api/events/:id/status returns 400 for invalid status and 404 for unknown id', async () => {
     const handler = createEventsHandler(SEED_EVENTS);
 
-    const badStatus = handler({
+    const badStatus = await handler({
       method: 'PATCH',
       path: '/api/events/evt-pending/status',
       body: JSON.stringify({ status: 'published' }),
     });
     expect(badStatus.status).toBe(400);
 
-    const missing = handler({
+    const missing = await handler({
       method: 'PATCH',
       path: '/api/events/does-not-exist/status',
       body: JSON.stringify({ status: 'rejected' }),
