@@ -10,6 +10,7 @@ import {
   type LocationFilter,
 } from './lib/events';
 import { fetchPublicEvents, submitEventRequest, updateEventStatusRequest } from './lib/events-api';
+import { downloadIcsFile, generateCalendarIcs, generateEventIcs, getIcsFilename } from './lib/ics';
 
 const INPUT_CLASS =
   'w-full rounded-none border border-border bg-surface-muted px-3 py-2 font-sans text-sm text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring';
@@ -182,14 +183,26 @@ export function App() {
         title="Upcoming AI Events"
         subtitle="Only approved events are displayed publicly, sorted chronologically."
         headerAside={
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={isSyncing}
-            onClick={() => void handleSyncFromApi()}
-          >
-            {isSyncing ? 'Syncing…' : 'Sync /api/events'}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={publicEvents.length === 0}
+              onClick={() =>
+                downloadIcsFile(generateCalendarIcs(publicEvents), 'arctic-ai-events.ics')
+              }
+            >
+              Export .ics
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={isSyncing}
+              onClick={() => void handleSyncFromApi()}
+            >
+              {isSyncing ? 'Syncing…' : 'Sync /api/events'}
+            </Button>
+          </div>
         }
       >
         <div className="mb-4 grid gap-3 sm:grid-cols-3">
@@ -260,14 +273,26 @@ export function App() {
                   </div>
                 </div>
                 <p className="m-0 text-sm">{item.summary}</p>
-                <a
-                  href={item.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-sm font-semibold underline"
-                >
-                  Event details
-                </a>
+                <div className="flex flex-wrap items-center gap-3">
+                  <a
+                    href={item.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-sm font-semibold underline"
+                  >
+                    Event details
+                  </a>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() =>
+                      downloadIcsFile(generateEventIcs(item), getIcsFilename(item.title))
+                    }
+                  >
+                    Download .ics
+                  </Button>
+                </div>
               </article>
             ))
           )}
