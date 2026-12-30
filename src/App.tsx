@@ -186,7 +186,7 @@ export function App() {
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"
-              variant="ghost"
+              variant="secondary"
               disabled={publicEvents.length === 0}
               onClick={() =>
                 downloadIcsFile(generateCalendarIcs(publicEvents), 'arctic-ai-events.ics')
@@ -196,7 +196,7 @@ export function App() {
             </Button>
             <Button
               type="button"
-              variant="ghost"
+              variant="secondary"
               disabled={isSyncing}
               onClick={() => void handleSyncFromApi()}
             >
@@ -209,6 +209,8 @@ export function App() {
           <label className="flex flex-col gap-1 text-xs font-semibold text-text-muted">
             Search events
             <input
+              id="filter-search"
+              name="search"
               type="search"
               className={INPUT_CLASS}
               value={search}
@@ -219,6 +221,8 @@ export function App() {
           <label className="flex flex-col gap-1 text-xs font-semibold text-text-muted">
             Tag
             <select
+              id="filter-tag"
+              name="tag"
               className={INPUT_CLASS}
               value={selectedTag}
               onChange={(e) => setSelectedTag(e.target.value)}
@@ -234,6 +238,8 @@ export function App() {
           <label className="flex flex-col gap-1 text-xs font-semibold text-text-muted">
             Format
             <select
+              id="filter-format"
+              name="locationType"
               className={INPUT_CLASS}
               value={locationType}
               onChange={(e) => setLocationType(e.target.value as LocationFilter)}
@@ -284,7 +290,7 @@ export function App() {
                   </a>
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="secondary"
                     size="sm"
                     onClick={() =>
                       downloadIcsFile(generateEventIcs(item), getIcsFilename(item.title))
@@ -327,6 +333,8 @@ export function App() {
           <label className="flex flex-col gap-1 text-sm font-semibold sm:col-span-2">
             Event title
             <input
+              id="event-title"
+              name="title"
               type="text"
               className={INPUT_CLASS}
               value={title}
@@ -338,6 +346,8 @@ export function App() {
           <label className="flex flex-col gap-1 text-sm font-semibold sm:col-span-2">
             Summary
             <textarea
+              id="event-summary"
+              name="summary"
               className={`${INPUT_CLASS} min-h-20 resize-y`}
               value={summary}
               onChange={(e) => setSummary(e.target.value)}
@@ -346,8 +356,10 @@ export function App() {
           </label>
 
           <label className="flex flex-col gap-1 text-sm font-semibold">
-            Starts at
+            Starts at (local time)
             <input
+              id="event-starts-at"
+              name="startsAt"
               type="datetime-local"
               className={INPUT_CLASS}
               value={startsAt}
@@ -356,8 +368,10 @@ export function App() {
           </label>
 
           <label className="flex flex-col gap-1 text-sm font-semibold">
-            Ends at (optional)
+            Ends at (local time, optional)
             <input
+              id="event-ends-at"
+              name="endsAt"
               type="datetime-local"
               className={INPUT_CLASS}
               value={endsAt}
@@ -368,6 +382,8 @@ export function App() {
           <label className="flex flex-col gap-1 text-sm font-semibold">
             Location
             <input
+              id="event-location"
+              name="location"
               type="text"
               className={INPUT_CLASS}
               value={location}
@@ -379,6 +395,8 @@ export function App() {
           <label className="flex flex-col gap-1 text-sm font-semibold">
             Organizer
             <input
+              id="event-organizer"
+              name="organizer"
               type="text"
               className={INPUT_CLASS}
               value={organizer}
@@ -390,6 +408,8 @@ export function App() {
           <label className="flex flex-col gap-1 text-sm font-semibold">
             Event URL
             <input
+              id="event-url"
+              name="url"
               type="url"
               className={INPUT_CLASS}
               value={url}
@@ -401,6 +421,8 @@ export function App() {
           <label className="flex flex-col gap-1 text-sm font-semibold">
             Tags (comma-separated)
             <input
+              id="event-tags"
+              name="tags"
               type="text"
               className={INPUT_CLASS}
               value={tags}
@@ -411,6 +433,8 @@ export function App() {
 
           <label className="flex items-center gap-2 text-sm font-semibold sm:col-span-2">
             <input
+              id="event-is-external"
+              name="isExternal"
               type="checkbox"
               checked={isExternal}
               onChange={(e) => setIsExternal(e.target.checked)}
@@ -457,7 +481,7 @@ export function App() {
                   </Button>
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="secondary"
                     onClick={() => updateEventStatus(item.id, 'rejected')}
                   >
                     Reject
