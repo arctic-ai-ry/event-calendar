@@ -15,6 +15,7 @@ import {
   formatEventDateRange,
   getTranslations,
   resolveLocale,
+  translateValidationError,
   type Locale,
 } from './lib/i18n';
 import { downloadIcsFile, generateCalendarIcs, generateEventIcs, getIcsFilename } from './lib/ics';
@@ -24,9 +25,14 @@ type AppView = 'calendar' | 'submit' | 'review';
 const INPUT_CLASS =
   'w-full rounded-none border border-border bg-surface-muted px-3 py-2 font-sans text-sm text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring';
 
+const SHOW_REVIEW_UI =
+  import.meta.env.VITE_ENABLE_REVIEW_UI === 'true' ||
+  (import.meta.env.VITE_ENABLE_REVIEW_UI !== 'false' &&
+    (import.meta.env.DEV || import.meta.env.MODE === 'test'));
+
 function parseViewFromHash(hash: string): AppView {
   if (hash === '#submit') return 'submit';
-  if (hash === '#review') return 'review';
+  if (hash === '#review' && SHOW_REVIEW_UI) return 'review';
   return 'calendar';
 }
 
@@ -71,7 +77,8 @@ export function App() {
 
   useEffect(() => {
     document.documentElement.lang = locale;
-  }, [locale]);
+    document.title = t.appTitle;
+  }, [locale, t.appTitle]);
 
   useEffect(() => {
     function handleHashChange() {
@@ -251,14 +258,16 @@ export function App() {
           >
             {t.navSubmit}
           </Button>
-          <Button
-            type="button"
-            variant={activeView === 'review' ? 'primary' : 'secondary'}
-            aria-current={activeView === 'review' ? 'page' : undefined}
-            onClick={() => navigateTo('review')}
-          >
-            {activeView === 'calendar' ? t.navReview : `${t.navReview} (${pendingEvents.length})`}
-          </Button>
+          {SHOW_REVIEW_UI && (
+            <Button
+              type="button"
+              variant={activeView === 'review' ? 'primary' : 'secondary'}
+              aria-current={activeView === 'review' ? 'page' : undefined}
+              onClick={() => navigateTo('review')}
+            >
+              {activeView === 'calendar' ? t.navReview : `${t.navReview} (${pendingEvents.length})`}
+            </Button>
+          )}
         </nav>
         {activeView !== 'calendar' && (
           <div className="flex flex-wrap gap-2">
@@ -440,7 +449,7 @@ export function App() {
               <StatusBanner tone="danger" title={t.validationErrorTitle}>
                 <ul className="m-0 list-disc pl-4">
                   {formErrors.map((err) => (
-                    <li key={err}>{err}</li>
+                    <li key={err}>{translateValidationError(err, locale)}</li>
                   ))}
                 </ul>
               </StatusBanner>
@@ -575,7 +584,7 @@ export function App() {
         </Card>
       )}
 
-      {activeView === 'review' && (
+      {activeView === 'review' && SHOW_REVIEW_UI && (
         <Card title={t.reviewTitle} subtitle={t.reviewSubtitle}>
           <div className="flex flex-col gap-3" data-testid="moderation-queue">
             {pendingEvents.length === 0 ? (

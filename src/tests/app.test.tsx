@@ -169,6 +169,8 @@ describe('App (Event Calendar)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Ilmoita tapahtuma/i }));
     expect(screen.getByRole('heading', { name: /Ilmoita tapahtuma/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Lähetä tarkistettavaksi/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Lähetä tarkistettavaksi/i }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/Tapahtuman nimi on pakollinen/i);
   });
 
   it('switches language between EN and FI while keeping the active view', () => {

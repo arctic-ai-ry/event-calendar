@@ -31,13 +31,25 @@ function isValidEventStatus(value: unknown): value is EventStatus {
   return typeof value === 'string' && VALID_STATUSES.has(value as EventStatus);
 }
 
+export interface EventsHandlerOptions {
+  /**
+   * Enables `PATCH /api/events/:id/status`. Keep `false` in production /
+   * `google-calendar` mode so moderation happens strictly in Google Calendar.
+   */
+  allowModeration?: boolean;
+}
+
 /**
  * Framework-free handler for `/api/events` routes:
  * - `GET /api/events` — returns only `approved` events sorted chronologically.
  * - `POST /api/events` — validates and creates new submissions with `status: 'pending'`.
- * - `PATCH /api/events/:id/status` — updates moderation status (`pending` | `approved` | `rejected`).
+ * - `PATCH /api/events/:id/status` — updates moderation status when `allowModeration` is enabled.
  */
-export function createEventsHandler(storeOrSeed: EventStore | CalendarEvent[] = []) {
+export function createEventsHandler(
+  storeOrSeed: EventStore | CalendarEvent[] = [],
+  options: EventsHandlerOptions = {},
+) {
+  const allowModeration = options.allowModeration ?? true;
   const store: EventStore = Array.isArray(storeOrSeed)
     ? new InMemoryEventStore(storeOrSeed)
     : storeOrSeed;
@@ -47,6 +59,15 @@ export function createEventsHandler(storeOrSeed: EventStore | CalendarEvent[] = 
     const statusMatch = parsedUrl.pathname.match(STATUS_ROUTE_PATTERN);
 
     if (statusMatch) {
+      if (!allowModeration) {
+        return {
+          status: 403,
+          body: {
+            error: 'API moderation is disabled. Moderate events directly in Google Calendar.',
+          },
+        };
+      }
+
       if (req.method !== 'PATCH') {
         return { status: 405, body: { error: 'Method not allowed. Use PATCH.' } };
       }

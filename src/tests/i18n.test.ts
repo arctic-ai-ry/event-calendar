@@ -4,6 +4,7 @@ import {
   formatEventDateRange,
   getTranslations,
   resolveLocale,
+  translateValidationError,
 } from '../lib/i18n';
 
 describe('i18n', () => {
@@ -54,5 +55,20 @@ describe('i18n', () => {
     const enRange = formatEventDateRange(start, end, 'en');
     expect(enRange).toContain('19:00');
     expect(enRange).toContain('21:30');
+  });
+
+  it('translates validation errors into Finnish when locale is fi', () => {
+    expect(translateValidationError('Event title is required.', 'fi')).toBe(
+      'Tapahtuman nimi on pakollinen.',
+    );
+    expect(translateValidationError('Event URL must start with https:// or http://.', 'fi')).toBe(
+      'Tapahtuman verkko-osoitteen täytyy alkaa https:// tai http://.',
+    );
+    expect(translateValidationError('Event title must be at most 120 characters.', 'fi')).toBe(
+      'Tapahtuman nimi saa olla enintään 120 merkkiä.',
+    );
+    expect(translateValidationError('Event title is required.', 'en')).toBe(
+      'Event title is required.',
+    );
   });
 });

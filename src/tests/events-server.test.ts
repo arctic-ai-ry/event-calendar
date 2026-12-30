@@ -150,4 +150,16 @@ describe('createEventsHandler', () => {
     });
     expect(missing.status).toBe(404);
   });
+
+  it('PATCH /api/events/:id/status returns 403 when allowModeration is false', async () => {
+    const handler = createEventsHandler(SEED_EVENTS, { allowModeration: false });
+
+    const res = await handler({
+      method: 'PATCH',
+      path: '/api/events/evt-pending/status',
+      body: JSON.stringify({ status: 'approved' }),
+    });
+    expect(res.status).toBe(403);
+    expect('error' in res.body && res.body.error).toMatch(/Google Calendar/i);
+  });
 });

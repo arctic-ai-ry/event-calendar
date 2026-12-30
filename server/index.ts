@@ -37,7 +37,12 @@ function readBody(req: IncomingMessage): Promise<string> {
 
 const port = Number(process.env.API_PORT || DEFAULT_PORT);
 const eventStore = resolveEventStoreFromEnv(process.env, INITIAL_SYNTHETIC_EVENTS);
-const handleEventsRequest = createEventsHandler(eventStore);
+const allowApiModeration =
+  process.env.ALLOW_API_MODERATION === 'true' ||
+  (process.env.EVENT_STORE !== 'google-calendar' && process.env.NODE_ENV !== 'production');
+const handleEventsRequest = createEventsHandler(eventStore, {
+  allowModeration: allowApiModeration,
+});
 
 const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', `http://localhost:${port}`);

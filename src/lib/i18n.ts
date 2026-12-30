@@ -303,3 +303,44 @@ export function formatEventDateRange(
 export function getTranslations(locale: Locale): Translations {
   return DICTIONARIES[locale];
 }
+
+const VALIDATION_ERROR_FI: Record<string, string> = {
+  'Event submission must be an object.': 'Tapahtumaehdotuksen muoto on virheellinen.',
+  'Event title is required.': 'Tapahtuman nimi on pakollinen.',
+  'Event summary is required.': 'Tapahtuman kuvaus on pakollinen.',
+  'Start date/time must be a valid date.': 'Alkamisajan on oltava kelvollinen päivämäärä ja aika.',
+  'End date/time must be a valid date.': 'Päättymisajan on oltava kelvollinen päivämäärä ja aika.',
+  'End date/time must not be before start date/time.':
+    'Päättymisaika ei voi olla ennen alkamisaikaa.',
+  'Location is required.': 'Paikka on pakollinen.',
+  'Organizer name is required.': 'Järjestäjän nimi on pakollinen.',
+  'Event URL must start with https:// or http://.':
+    'Tapahtuman verkko-osoitteen täytyy alkaa https:// tai http://.',
+};
+
+const MAX_LENGTH_PATTERNS: Array<{ pattern: RegExp; fiLabel: string }> = [
+  { pattern: /^Event title must be at most (\d+) characters\.$/, fiLabel: 'Tapahtuman nimi' },
+  { pattern: /^Event summary must be at most (\d+) characters\.$/, fiLabel: 'Tapahtuman kuvaus' },
+  { pattern: /^Location must be at most (\d+) characters\.$/, fiLabel: 'Paikka' },
+  { pattern: /^Organizer name must be at most (\d+) characters\.$/, fiLabel: 'Järjestäjän nimi' },
+];
+
+/**
+ * Translates validation error messages returned by `validateEventInput()` into Finnish
+ * when `locale` is `'fi'`.
+ */
+export function translateValidationError(message: string, locale: Locale): string {
+  if (locale !== 'fi') return message;
+
+  const exact = VALIDATION_ERROR_FI[message];
+  if (exact) return exact;
+
+  for (const { pattern, fiLabel } of MAX_LENGTH_PATTERNS) {
+    const match = message.match(pattern);
+    if (match?.[1]) {
+      return `${fiLabel} saa olla enintään ${match[1]} merkkiä.`;
+    }
+  }
+
+  return message;
+}
