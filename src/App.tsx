@@ -184,12 +184,14 @@ export function App() {
               organizers.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Badge tone="info">tier: sandbox</Badge>
-            <Badge tone={apiSource === 'api' ? 'success' : 'neutral'}>source: {apiSource}</Badge>
-            <Badge tone="success">{publicEvents.length} published</Badge>
-            <Badge tone="warning">{pendingEvents.length} pending</Badge>
-          </div>
+          {activeView !== 'calendar' && (
+            <div className="flex flex-wrap gap-2">
+              <Badge tone="info">tier: sandbox</Badge>
+              <Badge tone={apiSource === 'api' ? 'success' : 'neutral'}>source: {apiSource}</Badge>
+              <Badge tone="success">{publicEvents.length} published</Badge>
+              <Badge tone="warning">{pendingEvents.length} pending</Badge>
+            </div>
+          )}
         </div>
         <div className="arcai-gradient-line" aria-hidden="true" />
         <nav className="flex flex-wrap gap-2" aria-label="Calendar views">
@@ -215,15 +217,17 @@ export function App() {
             aria-current={activeView === 'review' ? 'page' : undefined}
             onClick={() => navigateTo('review')}
           >
-            Review queue ({pendingEvents.length})
+            {activeView === 'calendar' ? 'Review queue' : `Review queue (${pendingEvents.length})`}
           </Button>
         </nav>
       </header>
 
-      <StatusBanner tone="info" title="Synthetic Sandbox Data & Moderation">
-        All events below are synthetic fixtures with no real PII. New external submissions enter the
-        pending queue and require reviewer approval before appearing in the public calendar.
-      </StatusBanner>
+      {activeView !== 'calendar' && (
+        <StatusBanner tone="info" title="Synthetic Sandbox Data & Moderation">
+          All events below are synthetic fixtures with no real PII. New external submissions enter
+          the pending queue and require reviewer approval before appearing in the public calendar.
+        </StatusBanner>
+      )}
 
       {apiError && (
         <StatusBanner tone="danger" title="API sync failed">
@@ -234,7 +238,7 @@ export function App() {
       {activeView === 'calendar' && (
         <Card
           title="Upcoming AI Events"
-          subtitle="Only approved events are displayed publicly, sorted chronologically."
+          subtitle="Browse upcoming AI events sorted chronologically."
           headerAside={
             <div className="flex flex-wrap gap-2">
               <Button

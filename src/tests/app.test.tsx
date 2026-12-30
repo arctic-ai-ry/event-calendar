@@ -7,10 +7,9 @@ describe('App (Event Calendar)', () => {
     window.location.hash = '';
   });
 
-  it('defaults to the public calendar view without rendering submit or review sections', () => {
+  it('defaults to a clean public calendar view without review or internal status info', () => {
     render(<App />);
     expect(screen.getByRole('heading', { name: /Event Calendar/i })).toBeInTheDocument();
-    expect(screen.getByText(/tier: sandbox/i)).toBeInTheDocument();
 
     const publicList = screen.getByTestId('public-events');
     expect(within(publicList).getByText(/Arctic AI Opening Meetup/i)).toBeInTheDocument();
@@ -18,6 +17,12 @@ describe('App (Event Calendar)', () => {
 
     expect(screen.queryByRole('heading', { name: /Submit an Event/i })).not.toBeInTheDocument();
     expect(screen.queryByTestId('moderation-queue')).not.toBeInTheDocument();
+
+    expect(screen.queryByText(/tier: sandbox/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/source: local/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/pending/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Synthetic Sandbox Data & Moderation/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Only approved events/i)).not.toBeInTheDocument();
   });
 
   it('filters visible public events by search query and location type', () => {
