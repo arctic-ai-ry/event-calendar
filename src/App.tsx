@@ -14,6 +14,7 @@ import {
   formatEventDateParts,
   formatEventDateRange,
   getTranslations,
+  resolveEmbedMode,
   resolveLocale,
   translateValidationError,
   type Locale,
@@ -48,6 +49,9 @@ export function App() {
     typeof window === 'undefined'
       ? 'fi'
       : resolveLocale(window.location.search, document.documentElement.lang),
+  );
+  const [isEmbed, setIsEmbed] = useState<boolean>(() =>
+    typeof window === 'undefined' ? false : resolveEmbedMode(window.location.search),
   );
   const t = getTranslations(locale);
 
@@ -87,6 +91,7 @@ export function App() {
 
     function handlePopState() {
       setLocale(resolveLocale(window.location.search, document.documentElement.lang));
+      setIsEmbed(resolveEmbedMode(window.location.search));
       setActiveView(parseViewFromHash(window.location.hash));
     }
 
@@ -210,82 +215,92 @@ export function App() {
   }
 
   return (
-    <main className="mx-auto flex max-w-[1152px] flex-col gap-6 px-4 py-8 sm:px-6">
-      <header className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1 className="arcai-title m-0 text-[clamp(2.25rem,5.5vw,4.25rem)] font-black leading-[0.95] tracking-[-0.012em] uppercase">
-              {t.appTitle}
-            </h1>
-            <p className="mt-2 mb-0 max-w-[60ch] text-base text-text-muted">{t.appSubtitle}</p>
+    <main
+      className={
+        isEmbed
+          ? 'mx-auto flex max-w-[1152px] flex-col gap-6'
+          : 'mx-auto flex max-w-[1152px] flex-col gap-6 px-4 py-8 sm:px-6'
+      }
+    >
+      {!isEmbed && (
+        <header className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <h1 className="arcai-title m-0 text-[clamp(2.25rem,5.5vw,4.25rem)] font-black leading-[0.95] tracking-[-0.012em] uppercase">
+                {t.appTitle}
+              </h1>
+              <p className="mt-2 mb-0 max-w-[60ch] text-base text-text-muted">{t.appSubtitle}</p>
+            </div>
+            <div className="flex gap-1" role="group" aria-label={t.langAriaLabel}>
+              <Button
+                type="button"
+                size="sm"
+                variant={locale === 'en' ? 'primary' : 'secondary'}
+                aria-pressed={locale === 'en'}
+                onClick={() => switchLocale('en')}
+              >
+                EN
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={locale === 'fi' ? 'primary' : 'secondary'}
+                aria-pressed={locale === 'fi'}
+                onClick={() => switchLocale('fi')}
+              >
+                FI
+              </Button>
+            </div>
           </div>
-          <div className="flex gap-1" role="group" aria-label={t.langAriaLabel}>
+          <div className="arcai-gradient-line" aria-hidden="true" />
+          <nav className="flex flex-wrap gap-2" aria-label={t.navAriaLabel}>
             <Button
               type="button"
-              size="sm"
-              variant={locale === 'en' ? 'primary' : 'secondary'}
-              aria-pressed={locale === 'en'}
-              onClick={() => switchLocale('en')}
+              variant={activeView === 'calendar' ? 'primary' : 'secondary'}
+              aria-current={activeView === 'calendar' ? 'page' : undefined}
+              onClick={() => navigateTo('calendar')}
             >
-              EN
+              {t.navCalendar}
             </Button>
             <Button
               type="button"
-              size="sm"
-              variant={locale === 'fi' ? 'primary' : 'secondary'}
-              aria-pressed={locale === 'fi'}
-              onClick={() => switchLocale('fi')}
+              variant={activeView === 'submit' ? 'primary' : 'secondary'}
+              aria-current={activeView === 'submit' ? 'page' : undefined}
+              onClick={() => navigateTo('submit')}
             >
-              FI
+              {t.navSubmit}
             </Button>
-          </div>
-        </div>
-        <div className="arcai-gradient-line" aria-hidden="true" />
-        <nav className="flex flex-wrap gap-2" aria-label={t.navAriaLabel}>
-          <Button
-            type="button"
-            variant={activeView === 'calendar' ? 'primary' : 'secondary'}
-            aria-current={activeView === 'calendar' ? 'page' : undefined}
-            onClick={() => navigateTo('calendar')}
-          >
-            {t.navCalendar}
-          </Button>
-          <Button
-            type="button"
-            variant={activeView === 'submit' ? 'primary' : 'secondary'}
-            aria-current={activeView === 'submit' ? 'page' : undefined}
-            onClick={() => navigateTo('submit')}
-          >
-            {t.navSubmit}
-          </Button>
-          {SHOW_REVIEW_UI && (
-            <Button
-              type="button"
-              variant={activeView === 'review' ? 'primary' : 'secondary'}
-              aria-current={activeView === 'review' ? 'page' : undefined}
-              onClick={() => navigateTo('review')}
-            >
-              {activeView === 'calendar' ? t.navReview : `${t.navReview} (${pendingEvents.length})`}
-            </Button>
+            {SHOW_REVIEW_UI && (
+              <Button
+                type="button"
+                variant={activeView === 'review' ? 'primary' : 'secondary'}
+                aria-current={activeView === 'review' ? 'page' : undefined}
+                onClick={() => navigateTo('review')}
+              >
+                {activeView === 'calendar'
+                  ? t.navReview
+                  : `${t.navReview} (${pendingEvents.length})`}
+              </Button>
+            )}
+          </nav>
+          {activeView !== 'calendar' && (
+            <div className="flex flex-wrap gap-2">
+              <Badge tone="info">{t.tierBadge}</Badge>
+              <Badge tone={apiSource === 'api' ? 'success' : 'neutral'}>
+                {t.sourceLabel}: {apiSource === 'api' ? t.sourceApi : t.sourceLocal}
+              </Badge>
+              <Badge tone="success">
+                {publicEvents.length} {t.publishedLabel}
+              </Badge>
+              <Badge tone="warning">
+                {pendingEvents.length} {t.pendingLabel}
+              </Badge>
+            </div>
           )}
-        </nav>
-        {activeView !== 'calendar' && (
-          <div className="flex flex-wrap gap-2">
-            <Badge tone="info">{t.tierBadge}</Badge>
-            <Badge tone={apiSource === 'api' ? 'success' : 'neutral'}>
-              {t.sourceLabel}: {apiSource === 'api' ? t.sourceApi : t.sourceLocal}
-            </Badge>
-            <Badge tone="success">
-              {publicEvents.length} {t.publishedLabel}
-            </Badge>
-            <Badge tone="warning">
-              {pendingEvents.length} {t.pendingLabel}
-            </Badge>
-          </div>
-        )}
-      </header>
+        </header>
+      )}
 
-      {activeView !== 'calendar' && (
+      {!isEmbed && activeView !== 'calendar' && (
         <StatusBanner tone="info" title={t.sandboxBannerTitle}>
           {t.sandboxBannerBody}
         </StatusBanner>

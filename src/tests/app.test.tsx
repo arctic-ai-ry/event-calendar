@@ -184,4 +184,25 @@ describe('App (Event Calendar)', () => {
     expect(window.location.search).toBe('?lang=fi');
     expect(window.location.hash).toBe('#review');
   });
+
+  it('hides header, nav, and language switcher when ?embed=1 is set', () => {
+    window.history.replaceState(null, '', '/?lang=fi&embed=1');
+    render(<App />);
+
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^EN$/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Synteettinen sandbox-data/i)).not.toBeInTheDocument();
+    expect(screen.getByTestId('public-events')).toBeInTheDocument();
+  });
+
+  it('renders only the submit form when ?lang=fi&embed=1#submit is set', () => {
+    window.history.replaceState(null, '', '/?lang=fi&embed=1#submit');
+    render(<App />);
+
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('public-events')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Ilmoita tapahtuma/i })).toBeInTheDocument();
+  });
 });

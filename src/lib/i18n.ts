@@ -225,6 +225,15 @@ export function resolveLocale(search = '', htmlLang = ''): Locale {
 }
 
 /**
+ * Returns `true` when `?embed=1` or `?embed=true` is present so the host
+ * website (e.g. arcai.fi) can provide its own header, navigation, and language switcher.
+ */
+export function resolveEmbedMode(search = ''): boolean {
+  const value = new URLSearchParams(search).get('embed')?.trim().toLowerCase();
+  return value === '1' || value === 'true';
+}
+
+/**
  * Formats an event's start date into square date-badge parts (`day` and `monthYear`)
  * in `Europe/Helsinki` timezone.
  */
