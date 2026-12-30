@@ -215,13 +215,27 @@ function normalizeLocale(value: string | null | undefined): Locale | null {
 
 const DEFAULT_TIMEZONE = 'Europe/Helsinki';
 
+function parseQueryParams(search: string): URLSearchParams {
+  const normalized = search.replace(/^\?/, '').replace(/\?/g, '&');
+  return new URLSearchParams(normalized);
+}
+
 /**
  * Resolves the active locale from the `?lang=` query parameter (e.g. `?lang=en`),
  * falling back to `htmlLang` and finally `'fi'` to match arcai.fi.
  */
 export function resolveLocale(search = '', htmlLang = ''): Locale {
-  const params = new URLSearchParams(search);
+  const params = parseQueryParams(search);
   return normalizeLocale(params.get('lang')) ?? normalizeLocale(htmlLang) ?? 'fi';
+}
+
+/**
+ * Returns `true` when `?embed=1` or `?embed=true` is present so the host
+ * website (e.g. arcai.fi) can provide its own header, navigation, and language switcher.
+ */
+export function resolveEmbedMode(search = ''): boolean {
+  const value = parseQueryParams(search).get('embed')?.trim().toLowerCase();
+  return value === '1' || value === 'true';
 }
 
 /**
