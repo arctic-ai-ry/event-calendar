@@ -113,4 +113,41 @@ describe('createEventsHandler', () => {
     expect(handler({ method: 'GET', path: '/api/unknown' }).status).toBe(404);
     expect(handler({ method: 'DELETE', path: '/api/events' }).status).toBe(405);
   });
+
+  it('PATCH /api/events/:id/status approves a pending event so it appears on GET /api/events', () => {
+    const handler = createEventsHandler(SEED_EVENTS);
+
+    const approve = handler({
+      method: 'PATCH',
+      path: '/api/events/evt-pending/status',
+      body: JSON.stringify({ status: 'approved' }),
+    });
+    expect(approve.status).toBe(200);
+    expect('event' in approve.body && approve.body.event.status).toBe('approved');
+
+    const listRes = handler({ method: 'GET', path: '/api/events' });
+    expect('events' in listRes.body && listRes.body.events.map((e) => e.id)).toEqual([
+      'evt-pending',
+      'evt-1',
+      'evt-2',
+    ]);
+  });
+
+  it('PATCH /api/events/:id/status returns 400 for invalid status and 404 for unknown id', () => {
+    const handler = createEventsHandler(SEED_EVENTS);
+
+    const badStatus = handler({
+      method: 'PATCH',
+      path: '/api/events/evt-pending/status',
+      body: JSON.stringify({ status: 'published' }),
+    });
+    expect(badStatus.status).toBe(400);
+
+    const missing = handler({
+      method: 'PATCH',
+      path: '/api/events/does-not-exist/status',
+      body: JSON.stringify({ status: 'rejected' }),
+    });
+    expect(missing.status).toBe(404);
+  });
 });
