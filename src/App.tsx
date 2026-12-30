@@ -9,6 +9,7 @@ import {
   type EventStatus,
   type LocationFilter,
 } from './lib/events';
+import { fetchPublicEvents, submitEventRequest, updateEventStatusRequest } from './lib/events-api';
 
 const INPUT_CLASS =
   'w-full rounded-none border border-border bg-surface-muted px-3 py-2 font-sans text-sm text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring';
@@ -44,6 +45,9 @@ export function App() {
 
   const [formErrors, setFormErrors] = useState<string[]>([]);
   const [submissionNotice, setSubmissionNotice] = useState<string | null>(null);
+  const [apiSource, setApiSource] = useState<'local' | 'api'>('local');
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [isSyncing, setIsSyncing] = useState(false);
 
   const publicEvents = useMemo(
     () => filterPublicEvents(events, { search, tag: selectedTag, locationType }),
@@ -93,6 +97,16 @@ export function App() {
     setFormErrors([]);
     setSubmissionNotice(`"${record.title}" submitted and is pending review before publication.`);
 
+    if (apiSource === 'api') {
+      void submitEventRequest(validation.data)
+        .then((saved) => {
+          setEvents((current) => current.map((item) => (item.id === record.id ? saved : item)));
+        })
+        .catch((err) => {
+          setApiError(err instanceof Error ? err.message : 'Failed to sync submission to API.');
+        });
+    }
+
     setTitle('');
     setSummary('');
     setStartsAt('');
@@ -106,6 +120,28 @@ export function App() {
 
   function updateEventStatus(id: string, status: EventStatus) {
     setEvents((current) => current.map((item) => (item.id === id ? { ...item, status } : item)));
+    if (apiSource === 'api') {
+      void updateEventStatusRequest(id, status).catch((err) => {
+        setApiError(err instanceof Error ? err.message : 'Failed to update event status on API.');
+      });
+    }
+  }
+
+  async function handleSyncFromApi() {
+    setApiError(null);
+    setIsSyncing(true);
+    try {
+      const serverEvents = await fetchPublicEvents();
+      setEvents((current) => {
+        const pendingOrRejected = current.filter((item) => item.status !== 'approved');
+        return [...serverEvents, ...pendingOrRejected];
+      });
+      setApiSource('api');
+    } catch (err) {
+      setApiError(err instanceof Error ? err.message : 'Failed to reach /api/events.');
+    } finally {
+      setIsSyncing(false);
+    }
   }
 
   return (
@@ -123,6 +159,7 @@ export function App() {
           </div>
           <div className="flex flex-wrap gap-2">
             <Badge tone="info">tier: sandbox</Badge>
+            <Badge tone={apiSource === 'api' ? 'success' : 'neutral'}>source: {apiSource}</Badge>
             <Badge tone="success">{publicEvents.length} published</Badge>
             <Badge tone="warning">{pendingEvents.length} pending</Badge>
           </div>
@@ -135,9 +172,25 @@ export function App() {
         pending queue and require reviewer approval before appearing in the public calendar.
       </StatusBanner>
 
+      {apiError && (
+        <StatusBanner tone="danger" title="API sync failed">
+          {apiError}
+        </StatusBanner>
+      )}
+
       <Card
         title="Upcoming AI Events"
         subtitle="Only approved events are displayed publicly, sorted chronologically."
+        headerAside={
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={isSyncing}
+            onClick={() => void handleSyncFromApi()}
+          >
+            {isSyncing ? 'Syncing…' : 'Sync /api/events'}
+          </Button>
+        }
       >
         <div className="mb-4 grid gap-3 sm:grid-cols-3">
           <label className="flex flex-col gap-1 text-xs font-semibold text-text-muted">

@@ -41,7 +41,7 @@ const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', `http://localhost:${port}`);
   let body = '';
 
-  if (req.method === 'POST') {
+  if (req.method === 'POST' || req.method === 'PATCH') {
     try {
       body = await readBody(req);
     } catch (err) {
@@ -57,7 +57,7 @@ const server = createServer(async (req, res) => {
   }
 
   const response =
-    url.pathname === '/api/events'
+    url.pathname === '/api/events' || url.pathname.startsWith('/api/events/')
       ? handleEventsRequest({
           method: req.method ?? 'GET',
           path: `${url.pathname}${url.search}`,
