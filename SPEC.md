@@ -18,15 +18,17 @@ Expected outcome:
 ## 2. Non-Goals
 
 - No user accounts, SSO, or payment processing in the initial `sandbox` milestone.
-- No production database or email notifications yet (start with an in-memory / mock store and synthetic fixtures).
-- No live LLM calls in PR CI; optional LLM assistance (e.g., summarizing event descriptions or checking formatting) must stay behind mock mode by default.
+- No production SQL database or email notifications yet — persist via a swappable `EventStore` interface (`InMemoryEventStore` for mock/CI, `GoogleCalendarEventStore` for the two-calendar Google Workspace workflow).
+- No live LLM or live Google Calendar API calls in PR CI; tests run with synthetic fixtures and injected fakes (`EVENT_STORE=memory` by default).
 
 ## 3. Data & Security Boundaries
 
 - **Data types used:** Public/synthetic AI event metadata (title, description, start/end datetime, timezone, location or online URL, organizer name, event URL, tags, moderation status).
 - **PII / confidential data:** `None` in code, tests, fixtures, or local dev (synthetic organizer names and placeholder contact addresses only).
   - Note: If a future `published` version collects submitter email addresses for moderation follow-up, add a GDPR privacy notice, data minimization, retention policy, and keep submitter emails strictly private (never exposed on the public calendar API).
-- **External APIs / models:** Optional OpenAI-compatible endpoint configured via `LLM_BASE_URL`, `LLM_MODEL`, and `LLM_API_KEY` (server-side / Node only).
+- **External APIs / models:**
+  - Optional OpenAI-compatible endpoint configured via `LLM_BASE_URL`, `LLM_MODEL`, and `LLM_API_KEY` (server-side / Node only).
+  - Optional Google Calendar API v3 backing store configured via `EVENT_STORE=google-calendar`, `GOOGLE_CALENDAR_PUBLIC_ID`, `GOOGLE_CALENDAR_PENDING_ID`, `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY`, and `GOOGLE_CALENDAR_CACHE_TTL_MS` (server-side / Node only — never exposed via `VITE_*`).
 - **Untrusted input & prompt injection hygiene:** Treat all externally submitted event text as untrusted data. Validate lengths, URL schemes (`https:` / `http:` only), and date ranges on both client and server; never render raw HTML from submissions.
 - **Human-in-the-loop actions:** Association reviewers explicitly approve or reject externally submitted events before they appear in the public calendar.
 
@@ -56,7 +58,25 @@ Planned endpoints / contracts:
 
 - `GET /api/events` — returns `approved` upcoming events (supports optional filtering by tag, search query, or date range).
 - `POST /api/events` — validates and records a new submission with `status: 'pending'` (external submissions cannot self-approve).
+- `PATCH /api/events/:id/status` — updates moderation status (`pending` | `approved` | `rejected`).
 - Starter template `POST /api/generate` / `generateText()` remains available in mock mode for optional AI drafting/tagging assistance.
+
+### Backing Store Contract (`EventStore`)
+
+```ts
+export interface EventStore {
+  listPublicEvents(): Promise<CalendarEvent[]>;
+  createPendingEvent(data: Omit<CalendarEvent, 'id' | 'status'>): Promise<CalendarEvent>;
+  updateEventStatus(id: string, status: EventStatus): Promise<CalendarEvent | null>;
+}
+```
+
+- **`InMemoryEventStore` (`EVENT_STORE=memory`, default):** Uses synthetic seed events for local mock mode and zero-cost PR CI.
+- **`GoogleCalendarEventStore` (`EVENT_STORE=google-calendar`):** Uses two Google Workspace calendars (zero extra npm SDKs — Node `crypto` RS256 service-account JWT + `fetch`):
+  - `GOOGLE_CALENDAR_PUBLIC_ID`: `listPublicEvents()` reads approved events (cached in memory for `GOOGLE_CALENDAR_CACHE_TTL_MS`, default `60_000`). Visitors may also subscribe directly via Google Calendar / `.ics`.
+  - `GOOGLE_CALENDAR_PENDING_ID`: `createPendingEvent()` writes new external submissions here. Reviewers moderate directly in Google Calendar by moving approved events to the public calendar or deleting rejected ones.
+  - Extra metadata (`organizer`, `isExternal`, `url`, `tags`, `status`) is stored in `extendedProperties.shared` so the human-readable event description stays clean.
+  - When `updateEventStatus(id, 'approved')` is called via API, the event is copied to the public calendar (and removed from pending), invalidating the cache; `'rejected'` deletes it from pending.
 
 ## 5. UI Sketch & Design Tokens
 

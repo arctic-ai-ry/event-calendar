@@ -1,12 +1,11 @@
-import { randomUUID } from 'node:crypto';
 import {
-  createEventRecord,
   filterPublicEvents,
   validateEventInput,
   type CalendarEvent,
   type EventStatus,
   type LocationFilter,
 } from '../src/lib/events.ts';
+import { InMemoryEventStore, type EventStore } from './event-store.ts';
 import type { ApiRequest } from './handler.ts';
 
 export interface EventsApiResponse {
@@ -38,13 +37,12 @@ function isValidEventStatus(value: unknown): value is EventStatus {
  * - `POST /api/events` — validates and creates new submissions with `status: 'pending'`.
  * - `PATCH /api/events/:id/status` — updates moderation status (`pending` | `approved` | `rejected`).
  */
-export function createEventsHandler(initialEvents: CalendarEvent[] = []) {
-  const store: CalendarEvent[] = initialEvents.map((event) => ({
-    ...event,
-    tags: [...event.tags],
-  }));
+export function createEventsHandler(storeOrSeed: EventStore | CalendarEvent[] = []) {
+  const store: EventStore = Array.isArray(storeOrSeed)
+    ? new InMemoryEventStore(storeOrSeed)
+    : storeOrSeed;
 
-  return function handleEventsRequest(req: ApiRequest): EventsApiResponse {
+  return async function handleEventsRequest(req: ApiRequest): Promise<EventsApiResponse> {
     const parsedUrl = new URL(req.path, 'http://localhost');
     const statusMatch = parsedUrl.pathname.match(STATUS_ROUTE_PATTERN);
 
@@ -77,13 +75,16 @@ export function createEventsHandler(initialEvents: CalendarEvent[] = []) {
       }
 
       const eventId = decodeURIComponent(statusMatch[1] ?? '');
-      const target = store.find((event) => event.id === eventId);
-      if (!target) {
-        return { status: 404, body: { error: 'Event not found.' } };
+      try {
+        const updated = await store.updateEventStatus(eventId, nextStatus);
+        if (!updated) {
+          return { status: 404, body: { error: 'Event not found.' } };
+        }
+        return { status: 200, body: { event: updated } };
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Unexpected event store error.';
+        return { status: 500, body: { error: message } };
       }
-
-      target.status = nextStatus;
-      return { status: 200, body: { event: { ...target, tags: [...target.tags] } } };
     }
 
     if (parsedUrl.pathname !== '/api/events') {
@@ -95,8 +96,14 @@ export function createEventsHandler(initialEvents: CalendarEvent[] = []) {
       const tag = parsedUrl.searchParams.get('tag') ?? undefined;
       const locationType = parseLocationFilter(parsedUrl.searchParams.get('locationType'));
 
-      const events = filterPublicEvents(store, { search, tag, locationType });
-      return { status: 200, body: { events } };
+      try {
+        const publicEvents = await store.listPublicEvents();
+        const events = filterPublicEvents(publicEvents, { search, tag, locationType });
+        return { status: 200, body: { events } };
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Unexpected event store error.';
+        return { status: 500, body: { error: message } };
+      }
     }
 
     if (req.method !== 'POST') {
@@ -126,8 +133,12 @@ export function createEventsHandler(initialEvents: CalendarEvent[] = []) {
       };
     }
 
-    const event = createEventRecord(validation.data, `evt-${randomUUID()}`);
-    store.push(event);
-    return { status: 201, body: { event } };
+    try {
+      const event = await store.createPendingEvent(validation.data);
+      return { status: 201, body: { event } };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Unexpected event store error.';
+      return { status: 500, body: { error: message } };
+    }
   };
 }

@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage } from 'node:http';
 import { INITIAL_SYNTHETIC_EVENTS } from '../src/lib/events.ts';
+import { resolveEventStoreFromEnv } from './event-store.ts';
 import { createEventsHandler } from './events-handler.ts';
 import { handleGenerateRequest } from './handler.ts';
 
@@ -35,7 +36,8 @@ function readBody(req: IncomingMessage): Promise<string> {
 }
 
 const port = Number(process.env.API_PORT || DEFAULT_PORT);
-const handleEventsRequest = createEventsHandler(INITIAL_SYNTHETIC_EVENTS);
+const eventStore = resolveEventStoreFromEnv(process.env, INITIAL_SYNTHETIC_EVENTS);
+const handleEventsRequest = createEventsHandler(eventStore);
 
 const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', `http://localhost:${port}`);
@@ -58,7 +60,7 @@ const server = createServer(async (req, res) => {
 
   const response =
     url.pathname === '/api/events' || url.pathname.startsWith('/api/events/')
-      ? handleEventsRequest({
+      ? await handleEventsRequest({
           method: req.method ?? 'GET',
           path: `${url.pathname}${url.search}`,
           body,
